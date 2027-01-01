@@ -2,10 +2,10 @@
 
 ## Otomatik birim testleri
 
-- [ ] Beyaz taraf altta iken görüntü koordinatlarının standart satranç karelerine eşlenmesi.
-- [ ] Siyah taraf altta iken her iki eksenin 180° döndürülmesi.
-- [ ] Başlangıç dizilişinin FEN önekinin doğrulanması.
-- [ ] Boş kare sorgusunun null döndürmesi.
+- [x] Beyaz taraf altta iken görüntü koordinatlarının standart satranç karelerine eşlenmesi.
+- [x] Siyah taraf altta iken her iki eksenin 180° döndürülmesi.
+- [x] Başlangıç dizilişinin FEN önekinin doğrulanması.
+- [x] Boş kare sorgusunun null döndürmesi.
 
 ## Aşama 1 — Kamera ve kılavuz
 
@@ -36,3 +36,8 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Dört köşe seçildiğinde 512×512 perspektif düzeltme yapılabiliyor.
 - [ ] Tekrar fotoğraf çekme akışı uygulamayı çökertmiyor.
 - [ ] Düşük ışık, parlama ve eğik açılarda yanlış köşeler sessizce onaylanmıyor.
+
+## CI doğrulaması
+
+- [x] 2027-01-01, GitHub Actions #37 — `testDebugUnitTest assembleDebug` başarılı (commit `cc72f9b`).
+- [ ] Fotoğraf çekme, otomatik/manuel köşe seçimi ve perspektif düzeltme gerçek Android telefonda denenmeli.
