@@ -20,7 +20,7 @@ class PhysicalBoardRecognizer(context: Context) {
     fun detectCorners(bitmap: Bitmap): List<Point>? {
         return try {
             runner.detectCornersPhysical(bitmap).corners?.map {
-                Point(it.x.toDouble(), it.y.toDouble())
+                Point(it[0], it[1])
             }
         } catch (_: Exception) {
             null
