@@ -9,7 +9,9 @@ Gerçek fiziksel satranç tahtasını telefon kamerasıyla analiz etmeyi amaçla
 - Değişmeyen, kurallara uymayan veya birden fazla hamleyle açıklanabilen görüntüler oyun geçmişini değiştirmez.
 - Hamle geçmişi UCI biçiminde saklanır.
 - Fotoğraftan oyun geçmişi bilinmediği için standart başlangıç konumu dışında rok ve geçerken alma hakları başlangıçta güvenli biçimde kapatılır.
-- Bu sürüm hamle doğrulama çekirdeğini ve testlerini ekler; sürekli kamera takibi ve Stockfish analizi henüz uygulama ekranına bağlanmamıştır.
+- Tanınan konumlar ardışık fotoğraflar arasında karşılaştırılır; yalnızca tek bir yasal hamleyle açıklanan değişiklikler oyun geçmişine kaydedilir.
+- Stockfish 19, Android ARM64 ve ARMv7 için CI sırasında derlenip ayrı UCI süreci olarak APK'ya eklenir; en iyi hamle ve en fazla üç ana varyasyon ekrandan istenebilir.
+- Sürekli canlı kamera takibi ve taktik motifleri doğal dille açıklama henüz eklenmemiştir; bu sürümde bir sonraki konum için yeni fotoğraf çekilir.
 
 ## Sürüm 0.4.2 — İlk fiziksel taş tanıma prototipi
 
