@@ -2,7 +2,7 @@
 
 Gerçek fiziksel satranç tahtasını telefon kamerasıyla analiz etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu oynatmak yerine gerçek tahta görüntüsü takip edilir.
 
-## Sürüm 0.4.0 — İlk fiziksel taş tanıma prototipi
+## Sürüm 0.4.1 — İlk fiziksel taş tanıma prototipi
 
 - CameraX canlı kamera önizlemesi ve deneysel tahta sınırı takibi.
 - Fotoğraf çekildiğinde ONNX fiziksel tahta köşe modeliyle köşe algılama.
@@ -38,3 +38,12 @@ Fiziksel tahta algılama ve sınıflandırma kaynak kodu/model varlıkları MIT 
 - Gerçek cihaz testi yapılmadan kamera/model doğruluğu onaylanmaz.
 - Model güveni yetersizse uygulama tahmin yürütmek yerine belirsiz kareleri işaretlemelidir.
 - Hatalar `docs/BUG_LOG.md`, ilerleme `docs/SESSION_LOG.md` dosyasında tutulur.
+
+## 0.4.1 — Taş algılama duyarlılığı ve tanılama
+
+- Daha düşük dedektör güven eşiği ve daha az agresif NMS ile düşük görünürlüklü taşlar için recall iyileştirmesi.
+- Tahta kadrajın küçük bölümünü kaplıyorsa tahta ROI üzerinde ikinci dedektör geçişi.
+- İki geçişin sonuçlarını tekrar kutuları birleştirerek tek listeye indirme.
+- Sonuç ekranında dedektör/kare eşleme/sınıflandırma sayaçları.
+- Algılanmayan kareler artık yüksek güvenli boş tahmin gibi gösterilmez.
+- Doğruluk artışı gerçek cihazda aynı fotoğrafla önce/sonra test edilmelidir.
