@@ -91,7 +91,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.3.0 • Taş tanıma modeli geliştirme aşamasında", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.3.1 • Tahta düzeltme altyapısı eklendi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
