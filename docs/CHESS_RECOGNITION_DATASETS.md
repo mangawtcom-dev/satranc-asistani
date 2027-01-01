@@ -76,3 +76,10 @@ Important limitations:
 ## Current implementation status
 
 The app currently has an internal chess-position data model and a recognizer interface, but no trained piece model is connected yet. This document records the reviewed sources and implementation plan; it does not claim that model training or Android inference is complete.
+
+ 
+## Still-photo fallback (0.3.3)
+
+The camera screen now has a CameraX still-capture path. It runs the same classical board-corner detector on the captured, rotation-corrected photo. If automatic detection does not return four corners, the user may tap the four visible board corners and rectify the selected quadrilateral. Photo detection is downscaled to a maximum 1280-pixel long edge for bounded CPU/memory use, and detected coordinates are mapped back to the original photo before rectification.
+
+This is a usability fallback for board geometry only. It does not recognize chess pieces or prove that the detected quadrilateral is a chessboard. Manual corner selection must be checked on real devices and varied boards before the milestone is considered accepted.
