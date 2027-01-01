@@ -143,7 +143,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.5.1 • Taşlardan tahta geometrisi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.5.2 • Taş sınıflandırma raporu", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -515,7 +515,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 }
 
                 if (recognition != null && !orientationChanged) {
-                    BoardRecognitionPanel(recognition!!)
+                    BoardRecognitionPanel(recognition!!, isStartingPosition = startingPositionMode)
                     if (recognition!!.lowConfidenceSquares.isNotEmpty()) {
                         Text(
                             "Düşük güvenli kareler: " + recognition!!.lowConfidenceSquares.joinToString {
@@ -598,7 +598,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
+private fun BoardRecognitionPanel(result: PhysicalBoardRecognition, isStartingPosition: Boolean) {
     val pieceSymbols = mapOf(
         "wK" to "♔", "wQ" to "♕", "wR" to "♖", "wB" to "♗", "wN" to "♘", "wP" to "♙",
         "bK" to "♚", "bQ" to "♛", "bR" to "♜", "bB" to "♝", "bN" to "♞", "bP" to "♟"
@@ -612,6 +612,13 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
     val detected = result.squareLabels.filterValues { it != "Empty" }.toSortedMap()
     val whiteCount = detected.values.count { it.startsWith("w") }
     val blackCount = detected.values.count { it.startsWith("b") }
+    val pieceTypes = listOf("K", "Q", "R", "B", "N", "P")
+    val expectedPerSide = mapOf("K" to 1, "Q" to 1, "R" to 2, "B" to 2, "N" to 2, "P" to 8)
+    val typeNames = mapOf("K" to "Şah", "Q" to "Vezir", "R" to "Kale", "B" to "Fil", "N" to "At", "P" to "Piyon")
+    val countByType = pieceTypes.associateWith { type ->
+        detected.values.count { it.endsWith(type) }
+    }
+    val startingPositionMatches = countByType.all { (type, count) -> count == expectedPerSide.getValue(type) * 2 }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -634,6 +641,32 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
             color = Color(0xFFB8C8BD),
             fontSize = 12.sp
         )
+        Text(
+            "TAŞ TÜRÜ SAYIMI",
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            color = Color(0xFF8BCF9B),
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp
+        )
+        pieceTypes.forEach { type ->
+            val perSide = detected.values.count { it == "w$type" } to detected.values.count { it == "b$type" }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(typeNames.getValue(type), color = Color.White, fontSize = 12.sp)
+                Text("Beyaz ${perSide.first} • Siyah ${perSide.second}", color = Color(0xFFB8C8BD), fontSize = 12.sp)
+            }
+        }
+        if (isStartingPosition) {
+            Text(
+                if (startingPositionMatches) "Başlangıç taş sayıları uyumlu" else "Başlangıç taş sayıları uyuşmuyor — sınıflandırmayı kontrol et",
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                color = if (startingPositionMatches) Color(0xFF8BCF9B) else Color(0xFFFFD38A),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp
+            )
+        }
         Text(
             when (result.geometrySource) {
                 "pieces-4x8" -> "Tahta geometrisi: taşlardan çıkarıldı • Uyumlu taş: ${result.geometryInlierCount}"
