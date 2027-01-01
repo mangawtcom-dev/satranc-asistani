@@ -84,14 +84,14 @@ private fun ChessAssistantApp() {
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Tahtayı kameraya göster; sınır algılama prototipi çalışır.", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("Tahtayı kameraya göster; kamera görüntüsü canlı izlenir.", color = Color.White, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(5.dp))
             Text(
-                "Bu sürümde sanal konum modeli eklendi. Taşları otomatik tanıyan eğitilmiş model henüz bağlı değil; ekrandaki durum taş tanıma sonucu değildir.",
+                "Kamera tahta sınırını arıyor. Taş tanıma modeli henüz bağlanmadı; bu nedenle henüz hamle önerisi üretmiyoruz.",
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.3.0 • Gizli sanal tahta altyapısı", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.3.0 • Taş tanıma modeli geliştirme aşamasında", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -174,17 +174,7 @@ private fun BoardDetectionOverlay(corners: List<Float>?, modifier: Modifier = Mo
         }
         drawPath(outline, Color(0xFF8BCF9B), style = Stroke(width = 4.dp.toPx()))
 
-        fun between(a: Offset, b: Offset, t: Float) =
-            Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-        for (i in 1..7) {
-            val t = i / 8f
-            val top = between(pts[0], pts[1], t)
-            val bottom = between(pts[3], pts[2], t)
-            drawLine(Color(0xDDFFFFFF), top, bottom, 1.dp.toPx())
-            val left = between(pts[0], pts[3], t)
-            val right = between(pts[1], pts[2], t)
-            drawLine(Color(0xDDFFFFFF), left, right, 1.dp.toPx())
-        }
+        // Keep the internal 8x8 board hidden; only the detected outer boundary is shown.
         pts.forEach { point ->
             drawCircle(Color(0xFF8BCF9B), radius = 6.dp.toPx(), center = point)
         }
