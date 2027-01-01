@@ -560,11 +560,19 @@ class ModelRunner(private val context: Context) {
             val crops = mutableMapOf<Int, Mat>()
             for ((sqIdx, assignment) in assignments) {
                 val bbox = assignment.piece.bbox
-                val x = bbox[0].toInt().coerceIn(0, mat.cols() - 1)
-                val y = bbox[1].toInt().coerceIn(0, mat.rows() - 1)
-                val w = (bbox[2] - bbox[0]).toInt().coerceAtLeast(1).coerceAtMost(mat.cols() - x)
-                val h = (bbox[3] - bbox[1]).toInt().coerceAtLeast(1).coerceAtMost(mat.rows() - y)
-                val cropRegion = Mat(mat, Rect(x, y, w, h))
+                // The detector box often hugs the silhouette tightly. Cropping it
+                // without context can cut off a Staunton piece's base/cross/top,
+                // especially after a small box shift. Add proportional context
+                // before resizing; clamp to the photo bounds to avoid invalid ROIs.
+                val boxW = (bbox[2] - bbox[0]).coerceAtLeast(1.0)
+                val boxH = (bbox[3] - bbox[1]).coerceAtLeast(1.0)
+                val padX = boxW * 0.18
+                val padY = boxH * 0.18
+                val left = (bbox[0] - padX).toInt().coerceIn(0, mat.cols() - 1)
+                val top = (bbox[1] - padY).toInt().coerceIn(0, mat.rows() - 1)
+                val right = (bbox[2] + padX).toInt().coerceIn(left + 1, mat.cols())
+                val bottom = (bbox[3] + padY).toInt().coerceIn(top + 1, mat.rows())
+                val cropRegion = Mat(mat, Rect(left, top, right - left, bottom - top))
                 val preprocessed = Preprocessing.preprocessPhysicalCrop(cropRegion)
                 val resized = Preprocessing.resizeToModelInput(preprocessed, 64)
                 crops[sqIdx] = resized
