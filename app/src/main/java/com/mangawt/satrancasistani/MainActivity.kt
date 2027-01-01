@@ -109,7 +109,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.3.2 • Fotoğrafla tahta bulma geliştirmesi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.3.4 • Fotoğrafla tahta bulma altyapısı", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
