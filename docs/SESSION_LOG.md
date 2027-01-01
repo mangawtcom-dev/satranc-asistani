@@ -110,3 +110,12 @@
 - ChessMoveTracker için başlangıç, birden fazla hamle, değişmeyen görüntü, geçersiz hamle ve reset testleri eklendi.
 - Chesslib Apache 2.0 lisansı ve üçüncü taraf bildirimi eklendi.
 - Bu adım henüz kameranın sürekli kare akışına bağlanmadı; Stockfish motoru da henüz projeye eklenmedi. CI sonucu bekleniyor.
+
+
+- Stockfish 19 UCI süreci için Kotlin sarmalayıcı eklendi; FEN doğrulaması, UCI el sıkışması, analiz derinliği, MultiPV, en iyi hamle ve varyasyon ayrıştırması yapılıyor.
+- Stockfish 19 Android ARM64 ve ARMv7 kaynak/build revizyonu sabitlendi; CI NDK 27 ile ayrı motor yürütülebilir dosyalarını derliyor.
+- Stockfish NNUE ağı sabit dosya adı ve SHA-256 ile CI'da doğrulanıyor; ağ uygulama varlıklarından çalışma klasörüne çıkarılıyor.
+- Android uygulamasına Stockfish analiz düğmesi eklendi; tanınmış ve düşük güvenli karesi bulunmayan konumda en iyi hamle ile üç ana varyasyon istenebiliyor.
+- UCI ayrıştırıcısı için birim testleri eklendi.
+- Stockfish GPL-3.0 lisansı, karşılık gelen kaynak/build deposu ve sabit commit üçüncü taraf bildirimlerine eklendi.
+- Kamera henüz canlı ImageAnalysis akışında sürekli tarama yapmıyor. Bu sürümde ardışık fotoğraflar üzerinden hamle izleme var; canlı takip ve doğal dil taktik açıklamaları sonraki aşamada.
