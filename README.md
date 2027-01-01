@@ -68,3 +68,12 @@ Fiziksel tahta algılama ve sınıflandırma kaynak kodu/model varlıkları MIT 
 - İlk dedektör kutuları yeniden kullanılacağı için kare sınıflandırmasına geçerken aynı fotoğrafın tamamı ikinci kez gereksiz yere taranmaz.
 - Bu yöntem yalnızca standart başlangıç dizilişi içindir; oyun ortasında taş dizilimi seyrek olduğundan kenar/ızgara kalibrasyonu yedeği korunur.
 - Gerçek cihaz testi ve farklı açı/tahta koşullarında homografi kararlılığı henüz doğrulanmalı.
+
+
+## 0.5.1 — Fotoğraf belleği, OpenCV başlatması ve CI uyarıları
+
+- OpenCV yerel kütüphanesi taş dedektörü/ızgara hesabından önce açıkça başlatılır. Canlı analiz bileşeni kaldırıldığında kaybolan önceki başlatma yan etkisi ortadan kaldırıldı.
+- JPEG örneklemeli çözülür; çalışma fotoğrafı 1400px ile sınırlandırılır.
+- Taş dedektörü 1100px bitmap üzerinde çalışır; kutu koordinatları kaynak fotoğrafa geri ölçeklenir.
+- Hata mesajı fotoğraf çözme, taş dedektörü, ızgara çıkarma veya sınıflandırma aşamasını belirtir.
+- GitHub Actions eylemleri checkout@v7, setup-java@v6, setup-gradle@v6 ve upload-artifact@v7 sürümlerine yükseltildi.

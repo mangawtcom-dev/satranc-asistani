@@ -48,6 +48,39 @@ import org.opencv.core.Point
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
+
+/**
+ * Decode camera JPEGs at a bounded working size. A full 12MP ARGB bitmap
+ * can consume tens of MB before OpenCV creates its own image buffers.
+ */
+private fun decodeCameraPhoto(bytes: ByteArray, maxDimension: Int = 1400): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    var sampleSize = 1
+    while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 2200) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+    val longerEdge = maxOf(decoded.width, decoded.height)
+    if (longerEdge <= maxDimension) return decoded
+
+    val scale = maxDimension.toDouble() / longerEdge
+    val resized = Bitmap.createScaledBitmap(
+        decoded,
+        (decoded.width * scale).toInt().coerceAtLeast(1),
+        (decoded.height * scale).toInt().coerceAtLeast(1),
+        true
+    )
+    if (resized !== decoded) decoded.recycle()
+    return resized
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -295,12 +328,13 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                     var detectedGeometrySource = "corner-model"
                                     var detectedGeometryInliers = 0
                                     var failure = ""
+                                    var stage = "Fotoğraf çözümleniyor"
                                     try {
                                         val buffer = image.planes.firstOrNull()?.buffer
                                         if (buffer != null) {
                                             val bytes = ByteArray(buffer.remaining())
                                             buffer.get(bytes)
-                                            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                            val raw = decodeCameraPhoto(bytes)
                                             if (raw != null) {
                                                 val rotation = image.imageInfo.rotationDegrees
                                                 photo = if (rotation == 0) raw else {
@@ -309,6 +343,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                                         .also { if (it !== raw) raw.recycle() }
                                                 }
 
+                                                stage = "Taş dedektörü çalışıyor"
                                                 // Piece-first: detect piece bases before looking for board borders.
                                                 // In a confirmed starting position, the four occupied ranks and
                                                 // eight files define a 4x8 lattice for the full 8x8 board.
@@ -319,6 +354,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                                     emptyList()
                                                 }
 
+                                                stage = "Taşlardan tahta ızgarası hesaplanıyor"
                                                 val pieceGrid = if (startingPositionSnapshot && photoPieces.size >= 22) {
                                                     recognizer.inferStartingPositionBoard(photo!!, photoPieces)
                                                 } else null
@@ -343,6 +379,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                                 }
 
                                                 if (corners != null) {
+                                                    stage = "Taşlar karelere yerleştirilip sınıflandırılıyor"
                                                     result = recognizer.recognize(
                                                         photo!!,
                                                         corners!!,
@@ -357,8 +394,12 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                                 }
                                             }
                                         }
+                                    } catch (e: OutOfMemoryError) {
+                                        failure = "$stage: Telefon belleği yetersiz kaldı. Fotoğraf küçültüldü; daha düşük çözünürlükte yeniden deneyin."
+                                    } catch (e: LinkageError) {
+                                        failure = "$stage: Görüntü işleme yerel kütüphanesi yüklenemedi: ${e.message ?: "OpenCV/ONNX başlatma hatası"}"
                                     } catch (e: Exception) {
-                                        failure = e.message ?: "Fotoğraf analizi başarısız oldu."
+                                        failure = "$stage: ${e.message ?: "Bilinmeyen analiz hatası"}"
                                     } finally {
                                         image.close()
                                     }
@@ -366,7 +407,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                     mainExecutor.execute {
                                         isCapturing = false
                                         if (photo == null) {
-                                            photoMessage = "Fotoğraf okunamadı. Tekrar çekmeyi dene."
+                                            photoMessage = if (failure.isNotBlank()) failure else "Fotoğraf okunamadı. Tekrar çekmeyi dene."
                                             analysisError = failure
                                         } else {
                                             capturedBitmap = photo
@@ -405,7 +446,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                     enabled = captureUseCase != null && !isCapturing,
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
-                    Text(if (isCapturing) "TAHTA VE TAŞLAR ANALİZ EDİLİYOR…" else "FOTOĞRAF ÇEK VE TAŞLARI TANI")
+                    Text(if (isCapturing) "FOTOĞRAF KÜÇÜLTÜLÜYOR VE TAŞLAR ANALİZ EDİLİYOR…" else "FOTOĞRAF ÇEK VE TAŞLARI TANI")
                 }
             }
 

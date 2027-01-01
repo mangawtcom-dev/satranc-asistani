@@ -112,3 +112,13 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Canlı kamera önizlemesi tahta kenarı aramaz; kullanıcıyı fotoğraf çekmeye hazırlar.
 - [ ] Başlangıç dizilişinde fotoğraf çekildiğinde taş dedektörü köşe modelinden önce çalışır.
 - [ ] 29 tespit içinde üç eksik aynı dosya sütununda olsa bile grid çıkarma başarısız olmaz.
+
+## 0.5.1 — Crash önleme ve CI eylemleri
+
+- [ ] OpenCVLoader.initLocal() ilk taş dedektörü çağrısından önce başarıyla dönüyor.
+- [ ] Analyzer kullanılmadan fotoğraf akışı OpenCV native çağrılarını çalıştırabiliyor.
+- [ ] 12MP/48MP fotoğraflar 1400px üzerinde bitmap üretmiyor.
+- [ ] Detector 1100px bitmap ile çalışıyor ve koordinatları kaynak bitmap'e geri ölçekliyor.
+- [ ] OOM ve LinkageError mesajları kullanıcıya hangi aşamada olduğunu belirtiyor.
+- [ ] CI Node 24 destekli actions majörleri ile başarılı.
+- [ ] Gerçek Android cihazda fotoğraf çekiminden sonra uygulama kapanmıyor.

@@ -417,11 +417,32 @@ class ModelRunner(private val context: Context) {
 
     /** Detects piece boxes before any board-border geometry is known. */
     fun detectPiecesPhysical(bitmap: Bitmap): List<BoardMapper.Piece> {
-        val mat = bitmapToMat(bitmap)
-        return try {
-            pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60)
+        // The YOLO model resizes every input to 640x640. Feeding a 12MP
+        // bitmap only allocates large temporary Mats without improving detail.
+        val workingBitmap = downscaleBitmapIfNeeded(bitmap, maxDim = 1100)
+        try {
+            val scaleX = bitmap.width.toDouble() / workingBitmap.width
+            val scaleY = bitmap.height.toDouble() / workingBitmap.height
+            val mat = bitmapToMat(workingBitmap)
+            try {
+                pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60).map { piece ->
+                    BoardMapper.Piece(
+                        centerX = piece.centerX * scaleX,
+                        centerY = piece.centerY * scaleY,
+                        confidence = piece.confidence,
+                        bbox = doubleArrayOf(
+                            piece.bbox[0] * scaleX,
+                            piece.bbox[1] * scaleY,
+                            piece.bbox[2] * scaleX,
+                            piece.bbox[3] * scaleY
+                        )
+                    )
+                }
+            } finally {
+                mat.release()
+            }
         } finally {
-            mat.release()
+            if (workingBitmap !== bitmap && !workingBitmap.isRecycled) workingBitmap.recycle()
         }
     }
 

@@ -85,3 +85,14 @@
 - Son UI düzenlemesinde canlı önizlemeden eski ImageAnalysis/tahta-sınırı arama yolu kaldırıldı. Fotoğraf çekiminde taş dedektörü ilk adımdır; başlangıç dizilişinde grid taş noktalarından çıkarılır, köşe modeli yalnızca yedektir.
 - 4 sütun kümesinde tek tespit kalması da kabul edildi; 29/32 içinde üç tespit aynı dosyada eksik olsa bile RANSAC yeterli inlier varsa grid kurabilsin.
 - Bu son UI/algoritma toleransı güncellemesi için yeni CI bekleniyor.
+
+
+## 2027-01-01 — Oturum 008 / fotoğraf sonrası çökme ve CI uyarıları 0.5.1
+
+- GitHub Actions #51: BUILD SUCCESSFUL; artifact yüklendi. Node.js 20 uyarıları derleme hatası değil, eski action sürümlerinin deprecation bildirimleriydi.
+- Kod incelemesi: eski kamera önizlemesindeki BoardDetectionAnalyzer constructor'ı OpenCVLoader.initLocal() çağırıyordu. Piece-first 0.5.0'da ImageAnalysis kaldırılınca bu başlatma yan etkisi de kayboldu. StartingPositionGridEstimator doğrudan OpenCV Calib3d/Core çağırdığı için OpenCV'nin native library'si yüklenmeden UnsatisfiedLinkError oluşması güçlü bir çökme adayıdır.
+- PhysicalBoardRecognizer içine thread-safe OpenCVLoader.initLocal() kontrolü eklendi; taş algılama, geometri çıkarma, köşe yedeği ve sınıflandırma öncesinde açıkça doğrulanıyor.
+- Fotoğraf JPEG'i örneklemeli decode ile alınıp 1400px çalışma boyutuna sınırlandı; dedektör ayrıca 1100px'e indirip koordinatları geriye ölçekliyor.
+- OOM ve LinkageError ayrı yakalanıp işlem aşamasıyla birlikte gösterilir.
+- Actions güncellendi: checkout@v7, setup-java@v6, setup-gradle@v6, upload-artifact@v7.
+- 0.5.1 CI ve gerçek telefon testi bekliyor.

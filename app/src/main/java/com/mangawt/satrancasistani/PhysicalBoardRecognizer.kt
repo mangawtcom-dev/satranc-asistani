@@ -2,6 +2,7 @@ package com.mangawt.satrancasistani
 
 import android.content.Context
 import android.graphics.Bitmap
+import org.opencv.android.OpenCVLoader
 import org.opencv.core.Point
 
 data class PhysicalBoardRecognition(
@@ -24,17 +25,29 @@ data class PhysicalBoardRecognition(
 /** On-device physical chessboard detector and piece classifier. */
 class PhysicalBoardRecognizer(context: Context) {
     private val runner = ModelRunner(context.applicationContext)
+    private val openCvReady by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OpenCVLoader.initLocal()
+    }
 
-    fun detectPieces(bitmap: Bitmap): List<BoardMapper.Piece> =
-        runner.detectPiecesPhysical(bitmap)
+    private fun requireOpenCv() {
+        check(openCvReady) { "OpenCV yerel kütüphanesi başlatılamadı." }
+    }
+
+    fun detectPieces(bitmap: Bitmap): List<BoardMapper.Piece> {
+        requireOpenCv()
+        return runner.detectPiecesPhysical(bitmap)
+    }
 
     fun inferStartingPositionBoard(
         bitmap: Bitmap,
         pieces: List<BoardMapper.Piece>
-    ): StartingPositionGridEstimator.Estimate? =
-        StartingPositionGridEstimator.infer(pieces, bitmap.width, bitmap.height)
+    ): StartingPositionGridEstimator.Estimate? {
+        requireOpenCv()
+        return StartingPositionGridEstimator.infer(pieces, bitmap.width, bitmap.height)
+    }
 
     fun detectCorners(bitmap: Bitmap): List<Point>? {
+        requireOpenCv()
         return try {
             runner.detectCornersPhysical(bitmap).corners?.map {
                 Point(it[0], it[1])
@@ -53,6 +66,7 @@ class PhysicalBoardRecognizer(context: Context) {
         geometrySource: String = "corner-model",
         geometryInlierCount: Int = 0
     ): PhysicalBoardRecognition {
+        requireOpenCv()
         require(imageCorners.size == 4) { "Dört tahta köşesi gerekli." }
         require(sideToMove == "w" || sideToMove == "b")
 
