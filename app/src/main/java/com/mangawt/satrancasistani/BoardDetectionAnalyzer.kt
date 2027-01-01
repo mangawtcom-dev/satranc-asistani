@@ -6,7 +6,6 @@ import androidx.camera.view.PreviewView
 import androidx.camera.view.transform.CoordinateTransform
 import androidx.camera.view.transform.ImageProxyTransformFactory
 import org.opencv.android.OpenCVLoader
-import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
@@ -14,18 +13,14 @@ import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-/**
- * Finds the largest plausible four-sided board boundary in camera frames.
- * Coordinates are transformed into PreviewView pixels before being published.
- */
+/** Detects a large four-sided board candidate in live camera frames. */
 class BoardDetectionAnalyzer(
     private val previewView: PreviewView,
     private val onBoardDetected: (List<Float>?) -> Unit
 ) : ImageAnalysis.Analyzer {
-    private val openCvReady = AtomicBoolean(OpenCVLoader.initLocal())
+    private val openCvReady = OpenCVLoader.initLocal()
     private val transformFactory = ImageProxyTransformFactory().apply {
         isUsingCropRect = true
         isUsingRotationDegrees = true
@@ -34,11 +29,10 @@ class BoardDetectionAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         try {
-            if (!openCvReady.get()) {
+            if (!openCvReady) {
                 onBoardDetected(null)
                 return
             }
-            // Analyse every second frame to leave time for preview rendering.
             frameNumber++
             if (frameNumber % 2 != 0) return
 
@@ -51,32 +45,22 @@ class BoardDetectionAnalyzer(
             val packed = ByteArray(width * height)
             for (row in 0 until height) {
                 val sourceStart = row * plane.rowStride
-                val targetStart = row * width
                 for (col in 0 until width) {
-                    packed[targetStart + col] = bytes[sourceStart + col * plane.pixelStride]
+                    packed[row * width + col] = bytes[sourceStart + col * plane.pixelStride]
                 }
             }
 
+            // Keep raw ImageProxy orientation; CameraX CoordinateTransform applies rotation.
             val gray = Mat(height, width, CvType.CV_8UC1)
             gray.put(0, 0, packed)
-            val rotated = Mat()
-            when (image.imageInfo.rotationDegrees) {
-                90 -> Core.rotate(gray, rotated, Core.ROTATE_90_CLOCKWISE)
-                180 -> Core.rotate(gray, rotated, Core.ROTATE_180)
-                270 -> Core.rotate(gray, rotated, Core.ROTATE_90_COUNTERCLOCKWISE)
-                else -> gray.copyTo(rotated)
-            }
+            val corners = findBoardCorners(gray)
             gray.release()
-
-            val corners = findBoardCorners(rotated)
-            rotated.release()
             if (corners == null) {
                 onBoardDetected(null)
                 return
             }
 
-            val target = previewView.outputTransform
-            if (target == null) {
+            val target = previewView.outputTransform ?: run {
                 onBoardDetected(null)
                 return
             }
@@ -98,12 +82,13 @@ class BoardDetectionAnalyzer(
     private fun findBoardCorners(gray: Mat): List<Point>? {
         val blurred = Mat()
         val edges = Mat()
+        val hierarchy = Mat()
+        val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0))
         Imgproc.GaussianBlur(gray, blurred, Size(5.0, 5.0), 0.0)
         Imgproc.Canny(blurred, edges, 55.0, 160.0)
-        val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0))
         Imgproc.morphologyEx(edges, edges, Imgproc.MORPH_CLOSE, kernel)
         val contours = ArrayList<MatOfPoint>()
-        Imgproc.findContours(edges, contours, Mat(), Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
+        Imgproc.findContours(edges, contours, hierarchy, Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
 
         val frameArea = gray.rows().toDouble() * gray.cols().toDouble()
         var best: List<Point>? = null
@@ -134,10 +119,10 @@ class BoardDetectionAnalyzer(
             curve.release()
             approx.release()
         }
-
         contours.forEach { it.release() }
         blurred.release()
         edges.release()
+        hierarchy.release()
         kernel.release()
         return best
     }
@@ -146,9 +131,9 @@ class BoardDetectionAnalyzer(
         val centerX = points.map { it.x }.average()
         val centerY = points.map { it.y }.average()
         val sorted = points.sortedBy { Math.atan2(it.y - centerY, it.x - centerX) }
-        // Rotate list so the top-left-ish corner is first.
         val start = sorted.indices.minByOrNull { sorted[it].x + sorted[it].y } ?: 0
         val rotated = (0 until 4).map { sorted[(start + it) % 4] }
-        return if (rotated[1].x >= rotated[3].x) rotated else listOf(rotated[0], rotated[3], rotated[2], rotated[1])
+        return if (rotated[1].x >= rotated[3].x) rotated
+        else listOf(rotated[0], rotated[3], rotated[2], rotated[1])
     }
 }
