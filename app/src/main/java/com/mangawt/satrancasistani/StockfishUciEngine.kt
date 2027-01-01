@@ -143,7 +143,7 @@ class StockfishUciEngine(context: Context) {
                 .mapNotNull { (_, lines) -> lines.maxByOrNull { it.depth ?: 0 } }
                 .sortedBy { it.multiPv }
 
-            StockfishAnalysis(
+            return StockfishAnalysis(
                 bestMove = bestMove,
                 ponderMove = ponderMove,
                 variations = variations
