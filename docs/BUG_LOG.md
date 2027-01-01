@@ -14,3 +14,5 @@
 | BUG-006 | Fotoğraf yedeği eklendi / gerçek cihaz testi bekliyor | Canlı kamera araması bazı tahta ve açılarda sınırı bulamıyor | Tek bir hareketli karede kontur/dörtgen sezgiseli kararlı sonuç vermeyebiliyor | Yüksek kaliteli fotoğraf üzerinde yeniden algılama ve otomatik algılama başarısızsa dört köşeyi elle işaretleme akışı eklendi | CI derlemesi ve farklı ışık/açı koşullarında gerçek cihaz testi |
 
 | BUG-007 | Düzeltildi / CI #37 başarılı | Ortak algılayıcı derlenirken Array türü List bekleyen fonksiyona verildi | Kotlin tür uyuşmazlığı | Noktalar `toList()` ile dönüştürüldü | CI #37 birim testleri ve APK derlemesi geçti |
+
+| BUG-008 | İyileştirme eklendi / CI bekliyor | Universal APK 148 MB boyutundaydı | x86 ve x86_64 OpenCV kütüphaneleri fiziksel telefon paketi içinde taşınıyordu | APK arm64-v8a ve armeabi-v7a ile sınırlandırıldı | Yeni APK boyutu ve gerçek ARM telefona kurulum |
