@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +61,7 @@ private fun ChessAssistantApp() {
         ) {
             Text("SATRANÇ ASİSTANI", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
-            Text("Gerçek tahtan için kamera yardımcısı", color = Color(0xFFB8C8BD), fontSize = 13.sp)
+            Text("Gerçek tahtan için otomatik kamera takibi", color = Color(0xFFB8C8BD), fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
 
             Box(
@@ -69,10 +71,7 @@ private fun ChessAssistantApp() {
                 contentAlignment = Alignment.Center
             ) {
                 if (hasCamera) {
-                    CameraBoardPreview(
-                        modifier = Modifier.fillMaxSize(),
-                        executor = ContextCompat.getMainExecutor(context)
-                    )
+                    CameraBoardPreview(Modifier.fillMaxSize())
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Kamera izni gerekli", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -85,22 +84,23 @@ private fun ChessAssistantApp() {
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("İlk adım: Tahtayı çerçevenin içine yerleştir.", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("Tahtayı kameraya göster; çerçeve otomatik bulmaya çalışır.", color = Color.White, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(5.dp))
             Text(
-                "Bu sürüm henüz taşları veya hamleleri tanımaz. Önce kamera görüntüsü ve tahta hizalaması test ediliyor.",
+                "Deneysel tahta sınırı algılama. Tahta net ve büyük görünmeli; taş tanıma bu sürümde henüz yok.",
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.1.0 • Kamera prototipi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.2.0 • Otomatik tahta algılama denemesi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
 
 @Composable
-private fun CameraBoardPreview(modifier: Modifier = Modifier, executor: Executor) {
+private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var detectedCorners by remember { mutableStateOf<List<Float>?>(null) }
     var cameraError by remember { mutableStateOf(false) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -109,7 +109,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier, executor: Executor
             factory = { ctx ->
                 val previewView = PreviewView(ctx).apply {
                     scaleType = PreviewView.ScaleType.FILL_CENTER
-                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    implementationMode = PreviewView.ImplementationMode.PERFORMANCE
                 }
                 val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                 cameraProviderFuture.addListener({
@@ -118,53 +118,76 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier, executor: Executor
                         val preview = Preview.Builder().build().also {
                             it.surfaceProvider = previewView.surfaceProvider
                         }
+                        val analysisExecutor = Executors.newSingleThreadExecutor()
+                        val analysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                            .build()
+                        analysis.setAnalyzer(analysisExecutor, BoardDetectionAnalyzer(previewView) { corners ->
+                            detectedCorners = corners
+                        })
                         cameraProvider.unbindAll()
                         cameraProvider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.DEFAULT_BACK_CAMERA,
-                            preview
+                            preview,
+                            analysis
                         )
                     } catch (_: Exception) {
                         cameraError = true
                     }
-                }, executor)
+                }, ContextCompat.getMainExecutor(ctx))
                 previewView
             }
         )
-        BoardGuideOverlay(modifier = Modifier.fillMaxWidth(0.88f).aspectRatio(1f))
+
+        BoardDetectionOverlay(corners = detectedCorners, modifier = Modifier.fillMaxSize())
+
+        Text(
+            if (detectedCorners == null) "TAHTA ARANIYOR…" else "TAHTA ALGILANDI",
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                .background(Color(0xCC101512), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            color = if (detectedCorners == null) Color.White else Color(0xFF8BCF9B),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
         if (cameraError) {
             Text("Kamera başlatılamadı. Uygulamayı yeniden açmayı dene.", color = Color.White)
         }
-        Text(
-            "TAHTAYI BU ALANA HİZALA",
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                .background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
-            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold
-        )
     }
 }
 
 @Composable
-private fun BoardGuideOverlay(modifier: Modifier = Modifier) {
+private fun BoardDetectionOverlay(corners: List<Float>?, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val cell = size.width / 8f
-        val lineColor = Color(0xDDFFFFFF)
-        drawRect(Color(0x228BCF9B), style = Stroke(width = 3.dp.toPx()))
-        for (i in 1..7) {
-            val p = i * cell
-            drawLine(lineColor, Offset(p, 0f), Offset(p, size.height), 1.dp.toPx())
-            drawLine(lineColor, Offset(0f, p), Offset(size.width, p), 1.dp.toPx())
+        if (corners == null || corners.size != 8) return@Canvas
+        val pts = (0 until 4).map { i ->
+            Offset(corners[i * 2], corners[i * 2 + 1])
         }
-        drawRect(Color(0xAA8BCF9B), style = Stroke(width = 2.dp.toPx()))
-        val corner = 16.dp.toPx()
-        val thick = 4.dp.toPx()
-        val points = listOf(
-            Triple(0f, 0f, 1f), Triple(size.width, 0f, -1f),
-            Triple(0f, size.height, 1f), Triple(size.width, size.height, -1f)
-        )
-        points.forEach { (x, y, direction) ->
-            drawLine(Color(0xFF8BCF9B), Offset(x, y), Offset(x + corner * direction, y), thick)
-            drawLine(Color(0xFF8BCF9B), Offset(x, y), Offset(x, y + corner * if (y == 0f) 1f else -1f), thick)
+        val outline = Path().apply {
+            moveTo(pts[0].x, pts[0].y)
+            lineTo(pts[1].x, pts[1].y)
+            lineTo(pts[2].x, pts[2].y)
+            lineTo(pts[3].x, pts[3].y)
+            close()
+        }
+        drawPath(outline, Color(0xFF8BCF9B), style = Stroke(width = 4.dp.toPx()))
+
+        // Draw a perspective-aware 8x8 grid by interpolating between the four detected corners.
+        fun between(a: Offset, b: Offset, t: Float) =
+            Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        for (i in 1..7) {
+            val t = i / 8f
+            val top = between(pts[0], pts[1], t)
+            val bottom = between(pts[3], pts[2], t)
+            drawLine(Color(0xDDFFFFFF), top, bottom, 1.dp.toPx())
+            val left = between(pts[0], pts[3], t)
+            val right = between(pts[1], pts[2], t)
+            drawLine(Color(0xDDFFFFFF), left, right, 1.dp.toPx())
+        }
+        pts.forEach { point ->
+            drawCircle(Color(0xFF8BCF9B), radius = 6.dp.toPx(), center = point)
         }
     }
 }
