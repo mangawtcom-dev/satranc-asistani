@@ -2,7 +2,7 @@
 
 Gerçek fiziksel satranç tahtasını telefon kamerasıyla takip etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu bulunmayacaktır.
 
-## Sürüm 0.3.3
+## Sürüm 0.3.4
 
 - Android kamera önizlemesi ve deneysel canlı tahta sınırı arama.
 - Yüksek kaliteli tek fotoğraf çekip tahta sınırını fotoğraf üzerinden tekrar arama.
