@@ -155,8 +155,11 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val photoExecutor = remember { Executors.newSingleThreadExecutor() }
     val recognizer = remember(context) { PhysicalBoardRecognizer(context) }
+    val moveTracker = remember { ChessMoveTracker() }
 
     var cameraError by remember { mutableStateOf(false) }
+    var moveTrackingMessage by remember { mutableStateOf("") }
+    var acceptedMoveHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var captureUseCase by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
 
@@ -178,6 +181,37 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
     val orientationChanged = recognition != null &&
         (whiteAtBottom != analyzedWhiteAtBottom || sideToMove != analyzedSideToMove)
+
+    fun trackRecognizedPosition(result: PhysicalBoardRecognition) {
+        if (result.lowConfidenceSquares.isNotEmpty()) {
+            moveTrackingMessage = "Konum güveni yetersiz. Yanlış hamle kaydetmemek için oyun geçmişi güncellenmedi."
+            return
+        }
+
+        when (val trackingResult = if (moveTracker.isStarted) {
+            moveTracker.observe(result.fen)
+        } else {
+            moveTracker.start(result.fen)
+        }) {
+            is ChessMoveTracker.Result.Started -> {
+                moveTrackingMessage = if (trackingResult.historyComplete) {
+                    "Oyun takibi başladı. Başlangıç dizilişi doğrulandı."
+                } else {
+                    "Konum başlangıç kabul edildi. Önceki oyun geçmişi bilinmediği için özel haklar doğrulanamıyor."
+                }
+            }
+            ChessMoveTracker.Result.NoChange -> {
+                moveTrackingMessage = "Tahtada yeni bir hamle algılanmadı."
+            }
+            is ChessMoveTracker.Result.MoveAccepted -> {
+                moveTrackingMessage = "Yasal hamle doğrulandı: ${trackingResult.uci}"
+            }
+            is ChessMoveTracker.Result.Rejected -> {
+                moveTrackingMessage = trackingResult.reason
+            }
+        }
+        acceptedMoveHistory = moveTracker.moveHistory
+    }
 
     DisposableEffect(photoExecutor) {
         onDispose { photoExecutor.shutdown() }
@@ -218,6 +252,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 isAnalyzing = false
                 if (result != null) {
                     recognition = result
+                    trackRecognizedPosition(result)
                     analyzedWhiteAtBottom = whiteBottomSnapshot
                     analyzedSideToMove = turnSnapshot
                     photoMessage = result.detectedPieceCount.toString() +
@@ -417,6 +452,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                             geometryInlierCount = detectedGeometryInliers
                                             manualCornerMode = false
                                             recognition = result
+                                            if (result != null) trackRecognizedPosition(result)
                                             analyzedWhiteAtBottom = whiteBottomSnapshot
                                             analyzedSideToMove = turnSnapshot
                                             analysisError = failure
@@ -516,6 +552,30 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
                 if (recognition != null && !orientationChanged) {
                     BoardRecognitionPanel(recognition!!, isStartingPosition = startingPositionMode)
+                    if (moveTrackingMessage.isNotBlank()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Text("YASAL HAMLE TAKİBİ", color = Color(0xFF8BCF9B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(moveTrackingMessage, color = Color.White, fontSize = 12.sp)
+                            if (acceptedMoveHistory.isNotEmpty()) {
+                                Text(
+                                    "Doğrulanan hamleler: ${acceptedMoveHistory.joinToString(" ")}",
+                                    color = Color(0xFFB8C8BD),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    moveTracker.reset()
+                                    acceptedMoveHistory = emptyList()
+                                    moveTrackingMessage = "Oyun geçmişi sıfırlandı. Sonraki tanınan konum yeni başlangıç olacak."
+                                }
+                            ) {
+                                Text("OYUN TAKİBİNİ SIFIRLA")
+                            }
+                        }
+                    }
                     if (recognition!!.lowConfidenceSquares.isNotEmpty()) {
                         Text(
                             "Düşük güvenli kareler: " + recognition!!.lowConfidenceSquares.joinToString {
