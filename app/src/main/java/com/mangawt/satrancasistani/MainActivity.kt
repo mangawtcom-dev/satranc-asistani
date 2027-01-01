@@ -542,6 +542,18 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
             color = Color.White,
             fontWeight = FontWeight.SemiBold
         )
+        Text(
+            "Dedektör: ${result.detectorBoxCount} • Kareye yerleşen: ${result.assignedSquareCount} • Sınıflandırılan: ${result.classifiedSquareCount}",
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFB8C8BD),
+            fontSize = 11.sp
+        )
+        Text(
+            "Not: Taş bulunmayan kareler boş varsayılır; bu, o karelerin kesin boş olduğunun garantisi değildir.",
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            color = Color(0xFFFFD38A),
+            fontSize = 11.sp
+        )
         Spacer(Modifier.height(8.dp))
         Column {
             for (rank in 8 downTo 1) {

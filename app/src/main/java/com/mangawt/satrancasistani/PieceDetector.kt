@@ -42,7 +42,11 @@ class PieceDetector(private val context: Context) {
      * @param imgBgr original-resolution image (OpenCV Mat, BGR)
      * @return list of BoardMapper.Piece, empty if nothing detected
      */
-    fun detectPieces(imgBgr: Mat, confThreshold: Double = 0.25): List<BoardMapper.Piece> {
+    fun detectPieces(
+        imgBgr: Mat,
+        confThreshold: Double = 0.12,
+        nmsThreshold: Double = 0.60
+    ): List<BoardMapper.Piece> {
         val sess = ensureLoaded()
         val lb = YoloUtils.letterbox(imgBgr, IMGSZ)
         val nchw = YoloUtils.matToNchwFloat(lb.image)
@@ -59,7 +63,9 @@ class PieceDetector(private val context: Context) {
             }
         }
 
-        val kept = YoloUtils.nms(rawDetections, iouThreshold = 0.45)
+        // A slightly lower confidence threshold and less aggressive NMS favor recall:
+        // nearby chess pieces can have overlapping boxes in an oblique photo.
+        val kept = YoloUtils.nms(rawDetections, iouThreshold = nmsThreshold)
 
         return kept.map { d ->
             val (xminOrig, yminOrig) = YoloUtils.unletterboxPoint(d.xmin, d.ymin, lb)

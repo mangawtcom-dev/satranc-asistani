@@ -3,6 +3,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import org.opencv.android.Utils
 import org.opencv.core.Mat
+import org.opencv.core.MatOfPoint
+import org.opencv.core.Point
 import org.opencv.core.Rect
 import org.opencv.imgproc.Imgproc
 import kotlin.math.max
@@ -311,7 +313,10 @@ class ModelRunner(private val context: Context) {
         val squareLabels: Map<String, String>,       // square name -> label
         val confidences: Map<String, Double>,          // square name -> confidence
         val lowConfidenceSquares: List<Map<String, Any>>,
-        val cornerDetectionConfidence: Double? = null
+        val cornerDetectionConfidence: Double? = null,
+        val detectorBoxCount: Int = 0,
+        val assignedSquareCount: Int = 0,
+        val classifiedSquareCount: Int = 0
     )
 
     private fun squareName(sqIdx: Int): String {
@@ -320,12 +325,21 @@ class ModelRunner(private val context: Context) {
         return "${'a' + file}${rank + 1}"
     }
 
-    private fun buildClassifyResult(results: Map<Int, SquareResult>, isPhysical: Boolean, cornerConfidence: Double?): ClassifyResult {
+    private fun buildClassifyResult(
+        results: Map<Int, SquareResult>,
+        isPhysical: Boolean,
+        cornerConfidence: Double?,
+        detectorBoxCount: Int = results.size,
+        assignedSquareCount: Int = results.size
+    ): ClassifyResult {
         // Fill all 64 squares -- missing entries are implicitly Empty,
         // matching build_classify_response's full chess.SQUARES loop.
         val allLabels = mutableMapOf<Int, SquareResult>()
         for (sq in 0..63) {
-            allLabels[sq] = results[sq] ?: SquareResult("Empty", 1.0, 0.0)
+            // No detected piece is an inferred empty square, not a high-confidence
+            // visual classification. Keep confidence at zero so it is not presented
+            // as a verified empty-square prediction.
+            allLabels[sq] = results[sq] ?: SquareResult("Empty", 0.0, 0.0)
         }
 
         val labelsForFen = allLabels.mapValues { it.value.label }
@@ -353,7 +367,10 @@ class ModelRunner(private val context: Context) {
             squareLabels = allLabels.entries.associate { (sq, r) -> squareName(sq) to r.label },
             confidences = allLabels.entries.associate { (sq, r) -> squareName(sq) to r.confidence },
             lowConfidenceSquares = lowConf,
-            cornerDetectionConfidence = if (isPhysical) cornerConfidence else null
+            cornerDetectionConfidence = if (isPhysical) cornerConfidence else null,
+            detectorBoxCount = detectorBoxCount,
+            assignedSquareCount = assignedSquareCount,
+            classifiedSquareCount = results.size
         )
     }
 
@@ -401,9 +418,95 @@ class ModelRunner(private val context: Context) {
                 CornerOrdering.Point(grid[n][0][0].toFloat(), grid[n][0][1].toFloat())
             )
 
-            val pieces = pieceDetector.detectPieces(mat)
+            // Pass 1: detect pieces in the complete photo. A lower confidence
+            // threshold favors recall; the classifier + low-confidence report
+            // below is responsible for exposing uncertain predictions.
+            val candidates = mutableListOf<BoardMapper.Piece>()
+            candidates += pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60)
+
+            // Pass 2: if the board occupies only part of the photo, run the
+            // detector again on a padded board ROI. This makes small pieces
+            // larger in the 640x640 model input. Merge both passes afterward.
+            val polygon = MatOfPoint(*corners.map {
+                Point(it.x.toDouble(), it.y.toDouble())
+            }.toTypedArray())
+            val boardBounds = try {
+                Imgproc.boundingRect(polygon)
+            } finally {
+                polygon.release()
+            }
+
+            val boundsArea = boardBounds.width.toDouble() * boardBounds.height.toDouble()
+            val frameArea = mat.cols().toDouble() * mat.rows().toDouble()
+            val boardFrameRatio = if (frameArea > 0.0) boundsArea / frameArea else 1.0
+
+            if (boardFrameRatio < 0.92 && boardBounds.width >= 160 && boardBounds.height >= 160) {
+                val padX = (boardBounds.width * 0.025).toInt()
+                val padY = (boardBounds.height * 0.025).toInt()
+                val left = (boardBounds.x - padX).coerceAtLeast(0)
+                val top = (boardBounds.y - padY).coerceAtLeast(0)
+                val right = (boardBounds.x + boardBounds.width + padX).coerceAtMost(mat.cols())
+                val bottom = (boardBounds.y + boardBounds.height + padY).coerceAtMost(mat.rows())
+                val roiWidth = right - left
+                val roiHeight = bottom - top
+
+                if (roiWidth >= 160 && roiHeight >= 160) {
+                    val boardCrop = Mat(mat, Rect(left, top, roiWidth, roiHeight))
+                    try {
+                        val cropDetections = pieceDetector.detectPieces(
+                            boardCrop,
+                            confThreshold = 0.12,
+                            nmsThreshold = 0.60
+                        )
+                        candidates += cropDetections.map { piece ->
+                            val b = piece.bbox
+                            BoardMapper.Piece(
+                                centerX = piece.centerX + left,
+                                centerY = piece.centerY + top,
+                                confidence = piece.confidence,
+                                bbox = doubleArrayOf(
+                                    b[0] + left, b[1] + top,
+                                    b[2] + left, b[3] + top
+                                )
+                            )
+                        }
+                    } finally {
+                        boardCrop.release()
+                    }
+                }
+            }
+
+            // Merge original-photo and board-ROI predictions. NMS removes
+            // duplicate boxes from the two passes while retaining nearby pieces.
+            val mergedDetections = YoloUtils.nms(
+                candidates.map { piece ->
+                    val b = piece.bbox
+                    YoloUtils.Detection(
+                        xmin = b[0], ymin = b[1], xmax = b[2], ymax = b[3],
+                        confidence = piece.confidence
+                    )
+                },
+                iouThreshold = 0.60
+            )
+            val pieces = mergedDetections.map { detection ->
+                val centerX = (detection.xmin + detection.xmax) / 2.0
+                val centerY = (detection.ymin + detection.ymax) / 2.0
+                BoardMapper.Piece(
+                    centerX = centerX,
+                    centerY = centerY,
+                    confidence = detection.confidence,
+                    bbox = doubleArrayOf(
+                        detection.xmin, detection.ymin,
+                        detection.xmax, detection.ymax
+                    )
+                )
+            }
+
             if (pieces.isEmpty()) {
-                return buildClassifyResult(emptyMap(), isPhysical = true, cornerConfidence = null)
+                return buildClassifyResult(
+                    emptyMap(), isPhysical = true, cornerConfidence = null,
+                    detectorBoxCount = 0, assignedSquareCount = 0
+                )
             }
 
             val assignments = BoardMapper.assignPiecesToSquares(pieces, corners)
@@ -419,19 +522,31 @@ class ModelRunner(private val context: Context) {
                 val preprocessed = Preprocessing.preprocessPhysicalCrop(cropRegion)
                 val resized = Preprocessing.resizeToModelInput(preprocessed, 64)
                 crops[sqIdx] = resized
-                cropRegion.release(); preprocessed.release()
+                cropRegion.release()
+                preprocessed.release()
             }
 
-            val classifications = classifier.classifyBatch(crops, isPhysical = true)
-            crops.values.forEach { it.release() }
+            val classifications = try {
+                classifier.classifyBatch(crops, isPhysical = true)
+            } finally {
+                crops.values.forEach { it.release() }
+            }
 
             val results = mutableMapOf<Int, SquareResult>()
             for ((sqIdx, assignment) in assignments) {
                 val cls = classifications[sqIdx] ?: continue
-                results[sqIdx] = SquareResult(cls.label, cls.confidence.toDouble(), assignment.piece.confidence)
+                results[sqIdx] = SquareResult(
+                    cls.label, cls.confidence.toDouble(), assignment.piece.confidence
+                )
             }
 
-            return buildClassifyResult(results, isPhysical = true, cornerConfidence = null)
+            return buildClassifyResult(
+                results,
+                isPhysical = true,
+                cornerConfidence = null,
+                detectorBoxCount = pieces.size,
+                assignedSquareCount = assignments.size
+            )
         } finally {
             mat.release()
         }

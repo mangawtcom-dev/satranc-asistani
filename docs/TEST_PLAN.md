@@ -70,3 +70,12 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [x] APK artifact üretildi ve beş model/etiket asset'i pakete alındı.
 - [ ] Gerçek Android cihazda ilk fotoğraftan taş tanıma ve FEN sonucu test edilmeli.
 - [ ] Kullanıcının fiziksel taş setinde doğruluk ve düşük güvenli kareler ölçülmeli.
+
+## 0.4.1 — Fiziksel taş kaçırma iyileştirmesi
+
+- [ ] Tam kare + tahta ROI çift dedektör geçişi derleniyor.
+- [ ] İki geçişin kutuları NMS ile birleştiriliyor; aynı karede çift taş üretmiyor.
+- [ ] Güven eşiği azaltıldığında yanlış pozitifler ve düşük güvenli kareler gözlemleniyor.
+- [ ] Dedektör, kareye yerleştirme ve sınıflandırma sayaçları ekranda tutarlı.
+- [ ] Tespit edilmeyen kareler sıfır güvenle gösteriliyor; kesin boş diye sunulmuyor.
+- [ ] Aynı fotoğrafla 0.4.0 ve 0.4.1 sayıları kıyaslanıyor.
