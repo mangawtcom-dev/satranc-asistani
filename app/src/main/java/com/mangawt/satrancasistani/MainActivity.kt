@@ -87,7 +87,7 @@ private fun ChessAssistantApp() {
             Text("Tahtayı kameraya göster; kamera görüntüsü canlı izlenir.", color = Color.White, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(5.dp))
             Text(
-                "Kamera tahta sınırını arıyor. Taş tanıma modeli henüz bağlanmadı; bu nedenle henüz hamle önerisi üretmiyoruz.",
+                "Algılanan tahta görüntüsü arka planda düzeltiliyor. Taş tanıma modeli henüz bağlanmadığı için hamle önerisi üretmiyoruz.",
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
@@ -101,6 +101,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detectedCorners by remember { mutableStateOf<List<Float>?>(null) }
+    var rectifiedFrameReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -123,9 +124,18 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                             .build()
-                        analysis.setAnalyzer(analysisExecutor, BoardDetectionAnalyzer(previewView) { corners ->
-                            detectedCorners = corners
-                        })
+                        analysis.setAnalyzer(
+                            analysisExecutor,
+                            BoardDetectionAnalyzer(
+                                previewView = previewView,
+                                onBoardDetected = { corners -> detectedCorners = corners },
+                                onRectifiedFrame = { png ->
+                                    // The normalized frame is ready for a future on-device piece model.
+                                    // Do not retain full camera frames in Compose state.
+                                    if (png.isNotEmpty()) rectifiedFrameReady = true
+                                }
+                            )
+                        )
                         cameraProvider.unbindAll()
                         cameraProvider.bindToLifecycle(
                             lifecycleOwner,
@@ -144,7 +154,11 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
         BoardDetectionOverlay(corners = detectedCorners, modifier = Modifier.fillMaxSize())
 
         Text(
-            if (detectedCorners == null) "TAHTA SINIRI ARANIYOR…" else "SINIR ADAYI BULUNDU",
+            when {
+                detectedCorners == null -> "TAHTA SINIRI ARANIYOR…"
+                rectifiedFrameReady -> "PERSPEKTİF DÜZELTİLDİ"
+                else -> "SINIR ADAYI BULUNDU"
+            },
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                 .background(Color(0xCC101512), RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 7.dp),
