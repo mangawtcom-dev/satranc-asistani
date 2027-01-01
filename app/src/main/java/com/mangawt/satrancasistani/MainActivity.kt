@@ -143,7 +143,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.5.0 • Taşlardan tahta geometrisi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.5.1 • Taşlardan tahta geometrisi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -603,6 +603,16 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
         "wK" to "♔", "wQ" to "♕", "wR" to "♖", "wB" to "♗", "wN" to "♘", "wP" to "♙",
         "bK" to "♚", "bQ" to "♛", "bR" to "♜", "bB" to "♝", "bN" to "♞", "bP" to "♟"
     )
+    val pieceNames = mapOf(
+        "wK" to "Beyaz şah", "wQ" to "Beyaz vezir", "wR" to "Beyaz kale",
+        "wB" to "Beyaz fil", "wN" to "Beyaz at", "wP" to "Beyaz piyon",
+        "bK" to "Siyah şah", "bQ" to "Siyah vezir", "bR" to "Siyah kale",
+        "bB" to "Siyah fil", "bN" to "Siyah at", "bP" to "Siyah piyon"
+    )
+    val detected = result.squareLabels.filterValues { it != "Empty" }.toSortedMap()
+    val whiteCount = detected.values.count { it.startsWith("w") }
+    val blackCount = detected.values.count { it.startsWith("b") }
+
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -617,6 +627,12 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
             result.detectedPieceCount.toString() + " taş / 64 kare",
             color = Color.White,
             fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "Beyaz: $whiteCount • Siyah: $blackCount",
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFB8C8BD),
+            fontSize = 12.sp
         )
         Text(
             when (result.geometrySource) {
@@ -672,6 +688,55 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "TAŞ SINIFLANDIRMA SONUÇLARI",
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF8BCF9B),
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp
+        )
+        Text(
+            "Kare • Tanınan tür • Model güveni",
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFB8C8BD),
+            fontSize = 11.sp
+        )
+        detected.forEach { (square, label) ->
+            val confidence = result.confidences[square] ?: 0.0
+            val confidenceColor = if (confidence >= 0.75) Color(0xFF8BCF9B) else Color(0xFFFFD38A)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    square,
+                    modifier = Modifier.width(34.dp),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    (pieceSymbols[label] ?: "") + " " + (pieceNames[label] ?: label),
+                    modifier = Modifier.weight(1f),
+                    color = Color.White,
+                    fontSize = 12.sp
+                )
+                Text(
+                    String.format(java.util.Locale.ROOT, "%.0f%%", confidence * 100.0),
+                    color = confidenceColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Text(
+            "Güven yüzdesi modelin tahmin skorudur; gerçek doğruluk oranı değildir. %75 altındaki sonuçları fotoğraftan kontrol et.",
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+            color = Color(0xFFFFD38A),
+            fontSize = 11.sp
+        )
         Spacer(Modifier.height(8.dp))
         Text("FEN", color = Color(0xFF8BCF9B), fontWeight = FontWeight.Bold)
         Text(
