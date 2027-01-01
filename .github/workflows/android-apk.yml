@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Fiziksel satranç modellerini indir ve doğrula
         shell: bash
@@ -85,6 +85,37 @@ jobs:
           fetch_model "physical_classifier.onnx" "af5545e3c808f1f159aa516e080739bf4b902f8f"
           fetch_model "physical_classifier.onnx.data" "3b1dcefa2b5993eec2f8617eb041768f2c6812b1"
           fetch_model "physical_label_map.json" "f8b6bc883824bb02a365e6ddda94d6588c01ccc9"
+
+
+      - name: Stockfish 19 Android motorunu derle ve NNUE ağını doğrula
+        shell: bash
+        run: |
+          set -euo pipefail
+          SF_SOURCE="$RUNNER_TEMP/kibitz-stockfish"
+          SF_SOURCE_COMMIT="9aeb8ab3c53989cae0baf1d13b32dbcb77454f1a"
+          git clone --filter=blob:none https://github.com/bokaranovic/kibitz-stockfish.git "$SF_SOURCE"
+          git -C "$SF_SOURCE" checkout "$SF_SOURCE_COMMIT"
+
+          export ANDROID_NDK="$ANDROID_HOME/ndk/27.0.12077973"
+          export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
+          test -x "$ANDROID_NDK/build/cmake/android.toolchain.cmake"
+          test -x "$(command -v cmake)"
+          test -x "$(command -v ninja)"
+
+          cd "$SF_SOURCE"
+          ./build.sh arm64-v8a armeabi-v7a
+
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a"
+          cp out/arm64-v8a/libstockfish.so "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/"
+          cp out/armeabi-v7a/libstockfish.so "$GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a/"
+
+          STOCKFISH_ASSETS="$GITHUB_WORKSPACE/app/src/main/assets/stockfish"
+          mkdir -p "$STOCKFISH_ASSETS"
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue" \
+            -o "$STOCKFISH_ASSETS/nn-1a298aa575a0.nnue"
+          echo "1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2  $STOCKFISH_ASSETS/nn-1a298aa575a0.nnue" | sha256sum --check
 
       - name: Birim testlerini çalıştır ve Debug APK derle
         run: gradle testDebugUnitTest assembleDebug
