@@ -73,8 +73,10 @@ data class ChessPosition(
             val mapped = LinkedHashMap<BoardSquare, ChessPiece>()
             for (observation in observations) {
                 // Observation coordinates are normalized in the rectified board image.
-                val file = (observation.centerX * 8f).toInt().coerceIn(0, 7)
+                val columnFromLeft = (observation.centerX * 8f).toInt().coerceIn(0, 7)
                 val rowFromTop = (observation.centerY * 8f).toInt().coerceIn(0, 7)
+                // A black-bottom view is rotated 180 degrees: both axes must be reversed.
+                val file = if (whiteAtBottom) columnFromLeft else 7 - columnFromLeft
                 val rank = if (whiteAtBottom) 8 - rowFromTop else rowFromTop + 1
                 mapped[BoardSquare(file, rank)] = ChessPiece(observation.color, observation.type)
             }
