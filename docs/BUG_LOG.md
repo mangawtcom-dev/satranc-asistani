@@ -10,3 +10,5 @@
 
 | BUG-004 | Düzeltildi / CI bekliyor | Siyah taraf altta görüntülendiğinde kare eşlemesi dosya eksenini çevirmiyordu | `whiteAtBottom=false` yalnızca rank yönünü tersine çeviriyordu | Dosya ve rank eksenleri birlikte 180° döndürüldü; JUnit testi eklendi | GitHub Actions birim testleri |
 | BUG-005 | Düzeltildi / CI bekliyor | Perspektif düzeltme sınıfı canlı kamera analizinde kullanılmıyordu | `BoardRectifier` yalnızca bağımsız bir yardımcı sınıftı | Algılanan köşelerden sınırlı hızda 512×512 PNG kare üretimi Analyzer'a bağlandı | GitHub Actions derlemesi ve gerçek cihaz kamerası testi |
+
+| BUG-006 | Açık / CI bekliyor | Canlı kamera araması bazı tahta ve açılarda sınırı bulamıyor | Tek bir hareketli karede kontur/dörtgen sezgiseli kararlı sonuç vermeyebiliyor | Yüksek kaliteli fotoğraf üzerinde yeniden algılama ve otomatik algılama başarısızsa dört köşeyi elle işaretleme akışı eklendi | CI derlemesi ve farklı ışık/açı koşullarında gerçek cihaz testi |
