@@ -79,3 +79,12 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Dedektör, kareye yerleştirme ve sınıflandırma sayaçları ekranda tutarlı.
 - [ ] Tespit edilmeyen kareler sıfır güvenle gösteriliyor; kesin boş diye sunulmuyor.
 - [ ] Aynı fotoğrafla 0.4.0 ve 0.4.1 sayıları kıyaslanıyor.
+
+## 0.4.1 CI / saha kıyaslaması
+
+- [ ] Yeni çift geçişli dedektör CI'da derleniyor.
+- [ ] Aynı fotoğrafta önceki sürüme göre dedektör kutusu sayısı artıyor veya aynı kalıyor.
+- [ ] Yakın taşlarda çift kutu oluşmuyor.
+- [ ] Düşük güvenli yanlış pozitifler arayüzde görünür.
+- [ ] Sayaçlar birbiriyle tutarlı (sınıflandırılan kare <= atanan kare <= dedektör kutusu).
+- [ ] Gerçek cihazda farklı ışık ve tahta setlerinde kontrol.
