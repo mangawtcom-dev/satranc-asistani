@@ -66,10 +66,10 @@ Train/export a compact detector and board-corner model outside the Android app, 
 
 ## Implemented camera-processing step (0.3.1)
 
-The Android project now includes `BoardRectifier.kt`. It accepts the four detected image-space corners in TL/TR/BR/BL order and uses OpenCV perspective transformation to produce a square top-down board image (512×512 by default). This is the bridge between camera-space board detection and a future piece recognizer.
+The Android project includes `BoardRectifier.kt` and the live analyzer now calls it for stable detected corners. OpenCV perspective transformation produces a square top-down grayscale board image (512×512 by default), encoded as PNG for the future piece recognizer.
 
 Important limitations:
-- The current analyzer still reports only the outer boundary; the rectifier is a reusable processing component and is not yet wired into live inference.
+- The live analyzer now passes stable detected corners to the rectifier and emits a 512×512 grayscale PNG through an `onRectifiedFrame` callback at a bounded rate (up to 2.5 frames/sec). This is a normalized image-input stage, not piece inference.
 - The rectified image's top-left corner is not enough to infer which player is White. Orientation must be resolved separately.
 - No trained piece model, model asset, or automatic move recommendation is included in this commit.
 
