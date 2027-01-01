@@ -7,7 +7,7 @@
   - [ ] 2.2: Farklı gerçek tahtalarda sınır algılama ve yön doğrulaması
   - [x] 2.3: Tek fotoğraf üzerinden yeniden algılama ve manuel dört köşe yedeği
 - [ ] Aşama 3: Taş tanıma modelini Android'e bağlama ve ölçme
-  - [x] 3.1: Fotoğraftan fiziksel köşe/taş dedektörü + 12 sınıf classifier + FEN entegrasyon prototipi
+  - [x] 3.1: Fotoğraftan fiziksel köşe/taş dedektörü + 12 sınıf classifier + FEN entegrasyon prototipi (CI #44 geçti; saha doğrulaması bekliyor)
   - [ ] 3.2: Modeli kullanıcının fiziksel tahtasında ölçme ve yanlış kareleri düzeltme
 - [ ] Aşama 4: Canlı hamle durumunu izleme ve satranç kuralları
 - [ ] Aşama 5: Stockfish analizi ve Türkçe açıklama
