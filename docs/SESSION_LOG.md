@@ -51,3 +51,13 @@
 - 0.4.0 test APK artifact ID: `18409284217`; ARM ABI'leri arm64-v8a ve armeabi-v7a.
 - Paket içeriğinde corner_detector, piece_detector, physical_classifier, external-data companion ve physical label map doğrulandı.
 - APK gerçek Android telefon ve farklı fiziksel satranç takımı üzerinde henüz test edilmedi; doğruluk kabulü için kullanıcı saha testi gerekiyor.
+
+## 2027-01-01 — Oturum 005 / taş kaçırma iyileştirmesi 0.4.1
+
+- Kullanıcı bazı fiziksel taşların fotoğrafta bulunamadığını bildirdi; görüntü yükleme kotası dolduğu için yeni fotoğraf alınamadı.
+- Kod incelemesi: fiziksel akış tek YOLO kutu dedektörüne dayanıyor; güven eşiği 0.25, NMS 0.45. Bulunmayan taşlar boş kareye atanıp 1.0 güven gösteriliyordu.
+- Dedektör güven eşiği 0.12, NMS 0.60 yapıldı.
+- Tahta fotoğrafın %92'sinden azını kaplıyorsa, tahta ROI üzerinde ikinci algılama geçişi eklenip iki sonuç birleştiriliyor.
+- Dedektör kutusu, atanan kare ve sınıflandırılan kare sayaçları arayüze eklendi.
+- Tespit edilmeyen karelerin güveni 0.0 olarak ayarlandı; boş kare artık doğrulanmış bir görsel sınıf gibi sunulmuyor.
+- 0.4.1 CI ve saha testi bekliyor. Daha düşük eşik yanlış pozitif oluşturabilir; sonuç gerçek cihaz fotoğrafıyla ölçülmeli.
