@@ -2,17 +2,21 @@
 
 Gerçek fiziksel satranç tahtasını telefon kamerasıyla takip etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu bulunmayacaktır.
 
-## Sürüm 0.3.2
+## Sürüm 0.3.3
 
-- Android kamera önizlemesi (CameraX).
-- Deneysel tahta dış sınırı algılama ve takip.
-- Algılanan köşelerden 512×512 perspektif düzeltilmiş tahta görüntüsü üretme.
-- Düzeltilmiş görüntüyü gelecekteki cihaz içi taş tanıma modeli için PNG olarak sunma.
-- İç sanal tahta koordinat eşlemesinde Beyaz/Siyah bakış yönü düzeltmesi.
-- Satranç konum eşlemesi ve FEN öneki için JUnit testleri.
-- GitHub Actions üzerinde birim testleri ve debug APK derlemesi.
+- Android kamera önizlemesi ve deneysel canlı tahta sınırı arama.
+- Yüksek kaliteli tek fotoğraf çekip tahta sınırını fotoğraf üzerinden tekrar arama.
+- Otomatik algılama başarısızsa fotoğraf üzerinde dört köşeyi elle seçme.
+- Seçilen köşelerden 512×512 perspektif düzeltilmiş tahta görüntüsü oluşturma.
+- Canlı kamera karelerinden de gelecekteki model için normalize PNG görüntü üretme.
+- Beyaz/Siyah oyuncu bakış yönü için sanal tahta koordinat eşlemesi düzeltmesi.
+- Satranç konumu için JUnit testleri ve PR üzerinde derleme/test kontrolü.
 
-**Henüz mevcut değil:** Eğitilmiş taş tanıma modeli, otomatik ve güvenilir oyun durumu çıkarımı, fiziksel hamle takibi, Stockfish analizi ve AR hamle önerileri. Dış sınır algılaması deneysel olup farklı gerçek tahtalarda ayrıca test edilmelidir.
+**Henüz mevcut değil:** Eğitilmiş taş tanıma modeli, otomatik ve güvenilir oyun durumu çıkarımı, fiziksel hamle takibi, Stockfish analizi ve AR hamle önerileri. Tahta sınırı araması deneysel olup farklı gerçek tahtalarda test edilmelidir.
+
+## Fotoğrafla deneme
+
+Canlı arama tahtayı bulamazsa **FOTOĞRAF ÇEK VE ANALİZ ET** seçeneğini kullan. Otomatik tespit başarısızsa **KÖŞELERİ ELLE SEÇ** düğmesiyle tahtanın dört köşesine sırayla dokun ve **TAHTAYI DÜZELT** seçeneğini kullan. Bu adım yalnızca tahta geometrisini düzeltir; taşları henüz tanımaz.
 
 ## Derleme
 
