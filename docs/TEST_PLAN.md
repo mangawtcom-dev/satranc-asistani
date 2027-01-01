@@ -26,3 +26,13 @@
 ## Test yöntemi
 
 Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel tahta hizalamasının yerine geçmez. CI birim testleri kamera kalibrasyonunun veya gerçek tahta tanımanın yerine geçmez.
+
+## Fotoğrafla tahta bulma
+
+- [ ] Kamera ekranından yüksek kaliteli fotoğraf çekilebiliyor.
+- [ ] Fotoğraf döndürme bilgisi doğru uygulanıyor.
+- [ ] Fotoğrafta otomatik köşe algılama canlı kareden bağımsız çalışıyor.
+- [ ] Otomatik algılama başarısız olduğunda dört köşe elle işaretlenebiliyor.
+- [ ] Dört köşe seçildiğinde 512×512 perspektif düzeltme yapılabiliyor.
+- [ ] Tekrar fotoğraf çekme akışı uygulamayı çökertmiyor.
+- [ ] Düşük ışık, parlama ve eğik açılarda yanlış köşeler sessizce onaylanmıyor.
