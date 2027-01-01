@@ -23,6 +23,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Stockfish is an executable packaged as a native-library asset and launched via UCI.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
