@@ -46,3 +46,8 @@
 - Modeller CI'da sabit upstream commit'inden indirilip Git blob SHA'larıyla doğrulanıyor; binary ağırlıklar repo history'sine eklenmiyor.
 - Bu aşama fotoğraf tabanlı tanıma prototipidir. Sürekli canlı hamle takibi ve Stockfish analizi henüz eklenmedi.
 - CI derlemesi ve gerçek telefon testi bekleniyor.
+
+- GitHub Actions #44 başarılı: model indirme ve Git blob SHA doğrulaması, `testDebugUnitTest assembleDebug`, APK artifact yükleme tamamlandı.
+- 0.4.0 test APK artifact ID: `18409284217`; ARM ABI'leri arm64-v8a ve armeabi-v7a.
+- Paket içeriğinde corner_detector, piece_detector, physical_classifier, external-data companion ve physical label map doğrulandı.
+- APK gerçek Android telefon ve farklı fiziksel satranç takımı üzerinde henüz test edilmedi; doğruluk kabulü için kullanıcı saha testi gerekiyor.
