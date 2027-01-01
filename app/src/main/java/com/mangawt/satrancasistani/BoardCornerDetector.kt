@@ -102,7 +102,7 @@ object BoardCornerDetector {
                                         val score = area * (0.65 + rectangularity * 0.35)
                                         if (score > bestScore) {
                                             bestScore = score
-                                            best = orderCorners(points)
+                                            best = orderCorners(points.toList())
                                         }
                                     }
                                 }
