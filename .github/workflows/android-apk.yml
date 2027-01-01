@@ -3,6 +3,8 @@ name: Android APK
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -57,8 +59,8 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Debug APK derle
-        run: gradle assembleDebug
+      - name: Birim testlerini çalıştır ve Debug APK derle
+        run: gradle testDebugUnitTest assembleDebug
 
       - name: APK dosyasını sakla
         uses: actions/upload-artifact@v4
