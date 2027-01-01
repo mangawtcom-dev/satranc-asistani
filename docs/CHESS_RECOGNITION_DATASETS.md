@@ -66,13 +66,20 @@ Train/export a compact detector and board-corner model outside the Android app, 
 
 ## Implemented camera-processing step (0.3.1)
 
-The Android project now includes `BoardRectifier.kt`. It accepts the four detected image-space corners in TL/TR/BR/BL order and uses OpenCV perspective transformation to produce a square top-down board image (512×512 by default). This is the bridge between camera-space board detection and a future piece recognizer.
+The Android project includes `BoardRectifier.kt` and the live analyzer now calls it for stable detected corners. OpenCV perspective transformation produces a square top-down grayscale board image (512×512 by default), encoded as PNG for the future piece recognizer.
 
 Important limitations:
-- The current analyzer still reports only the outer boundary; the rectifier is a reusable processing component and is not yet wired into live inference.
+- The live analyzer now passes stable detected corners to the rectifier and emits a 512×512 grayscale PNG through an `onRectifiedFrame` callback at a bounded rate (up to 2.5 frames/sec). This is a normalized image-input stage, not piece inference.
 - The rectified image's top-left corner is not enough to infer which player is White. Orientation must be resolved separately.
 - No trained piece model, model asset, or automatic move recommendation is included in this commit.
 
 ## Current implementation status
 
 The app currently has an internal chess-position data model and a recognizer interface, but no trained piece model is connected yet. This document records the reviewed sources and implementation plan; it does not claim that model training or Android inference is complete.
+
+ 
+## Still-photo fallback (0.3.3)
+
+The camera screen now has a CameraX still-capture path. It runs the same classical board-corner detector on the captured, rotation-corrected photo. If automatic detection does not return four corners, the user may tap the four visible board corners and rectify the selected quadrilateral. Photo detection is downscaled to a maximum 1280-pixel long edge for bounded CPU/memory use, and detected coordinates are mapped back to the original photo before rectification.
+
+This is a usability fallback for board geometry only. It does not recognize chess pieces or prove that the detected quadrilateral is a chessboard. Manual corner selection must be checked on real devices and varied boards before the milestone is considered accepted.

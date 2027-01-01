@@ -1,5 +1,6 @@
 package com.mangawt.satrancasistani
 
+import android.os.SystemClock
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.view.PreviewView
@@ -8,21 +9,21 @@ import androidx.camera.view.transform.ImageProxyTransformFactory
 import org.opencv.android.OpenCVLoader
 import org.opencv.core.CvType
 import org.opencv.core.Mat
-import org.opencv.core.MatOfPoint
-import org.opencv.core.MatOfPoint2f
+import org.opencv.core.MatOfByte
 import org.opencv.core.Point
-import org.opencv.core.Size
-import org.opencv.imgproc.Imgproc
-import kotlin.math.abs
-import kotlin.math.atan2
+import org.opencv.imgcodecs.Imgcodecs
 
 /**
  * Experimental live board-boundary detector.
- * Uses edge and adaptive-threshold contours, then stabilizes corner positions over time.
+ *
+ * In addition to the preview-space boundary, this analyzer periodically emits
+ * a perspective-corrected 512x512 PNG for a future on-device piece recognizer.
+ * It deliberately does not invent piece positions while no trained model is loaded.
  */
 class BoardDetectionAnalyzer(
     private val previewView: PreviewView,
-    private val onBoardDetected: (List<Float>?) -> Unit
+    private val onBoardDetected: (List<Float>?) -> Unit,
+    private val onRectifiedFrame: (ByteArray) -> Unit = {}
 ) : ImageAnalysis.Analyzer {
     private val openCvReady = OpenCVLoader.initLocal()
     private val transformFactory = ImageProxyTransformFactory().apply {
@@ -32,13 +33,16 @@ class BoardDetectionAnalyzer(
     private var frameNumber = 0
     private var missedFrames = 0
     private var smoothedCorners: List<Point>? = null
+    private var lastRectifiedFrameAtMs = 0L
 
     override fun analyze(image: ImageProxy) {
+        var gray: Mat? = null
         try {
             if (!openCvReady) {
                 onBoardDetected(null)
                 return
             }
+
             frameNumber++
             if (frameNumber % 2 != 0) return
 
@@ -48,6 +52,11 @@ class BoardDetectionAnalyzer(
             val buffer = plane.buffer
             val bytes = ByteArray(buffer.remaining())
             buffer.get(bytes)
+
+            val lastRequiredIndex = (height - 1).toLong() * plane.rowStride +
+                (width - 1).toLong() * plane.pixelStride
+            if (lastRequiredIndex >= bytes.size.toLong()) return
+
             val packed = ByteArray(width * height)
             for (row in 0 until height) {
                 val sourceStart = row * plane.rowStride
@@ -56,11 +65,10 @@ class BoardDetectionAnalyzer(
                 }
             }
 
-            val gray = Mat(height, width, CvType.CV_8UC1)
+            gray = Mat(height, width, CvType.CV_8UC1)
             gray.put(0, 0, packed)
-            val detected = findBoardCorners(gray)
-            gray.release()
 
+            val detected = BoardCornerDetector.detect(gray)
             if (detected == null) {
                 missedFrames++
                 if (missedFrames > 8) {
@@ -84,10 +92,34 @@ class BoardDetectionAnalyzer(
             }
             CoordinateTransform(source, target).mapPoints(mapped)
             onBoardDetected(mapped.toList())
+
+            // Keep image processing bounded: rectification is emitted at most 2.5 times/sec.
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastRectifiedFrameAtMs >= RECTIFIED_FRAME_INTERVAL_MS) {
+                val rectifiedPng = encodeRectifiedBoard(gray, stable)
+                if (rectifiedPng != null) {
+                    lastRectifiedFrameAtMs = now
+                    onRectifiedFrame(rectifiedPng)
+                }
+            }
         } catch (_: Exception) {
             onBoardDetected(null)
         } finally {
+            gray?.release()
             image.close()
+        }
+    }
+
+    private fun encodeRectifiedBoard(source: Mat, corners: List<Point>): ByteArray? {
+        val rectified = BoardRectifier.rectify(source, corners) ?: return null
+        val encoded = MatOfByte()
+        return try {
+            if (Imgcodecs.imencode(".png", rectified, encoded)) encoded.toArray() else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            encoded.release()
+            rectified.release()
         }
     }
 
@@ -104,76 +136,7 @@ class BoardDetectionAnalyzer(
         return result
     }
 
-    private fun findBoardCorners(gray: Mat): List<Point>? {
-        val blurred = Mat()
-        val edges = Mat()
-        val adaptive = Mat()
-        val hierarchy = Mat()
-        val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(11.0, 11.0))
-        Imgproc.GaussianBlur(gray, blurred, Size(5.0, 5.0), 0.0)
-        Imgproc.Canny(blurred, edges, 35.0, 125.0)
-        Imgproc.morphologyEx(edges, edges, Imgproc.MORPH_CLOSE, kernel)
-        Imgproc.adaptiveThreshold(
-            blurred, adaptive, 255.0,
-            Imgproc.ADAPTIVE_THRESH_GAUSSIAN_C,
-            Imgproc.THRESH_BINARY, 31, 7.0
-        )
-        Imgproc.morphologyEx(adaptive, adaptive, Imgproc.MORPH_CLOSE, kernel)
-
-        val frameArea = gray.rows().toDouble() * gray.cols().toDouble()
-        var best: List<Point>? = null
-        var bestScore = 0.0
-
-        // The outer frame can be weak in one image channel, so inspect both edge maps.
-        for (mask in listOf(edges, adaptive)) {
-            val contours = ArrayList<MatOfPoint>()
-            Imgproc.findContours(mask, contours, hierarchy, Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
-            for (contour in contours) {
-                val area = abs(Imgproc.contourArea(contour))
-                if (area < frameArea * 0.075) continue
-                val curve = MatOfPoint2f(*contour.toArray())
-                val perimeter = Imgproc.arcLength(curve, true)
-                val approx = MatOfPoint2f()
-                Imgproc.approxPolyDP(curve, approx, perimeter * 0.018, true)
-                val points = approx.toArray()
-                if (points.size == 4) {
-                    val polygon = MatOfPoint(*points)
-                    if (Imgproc.isContourConvex(polygon)) {
-                        val rect = Imgproc.boundingRect(polygon)
-                        val ratio = rect.width.toDouble() / rect.height.coerceAtLeast(1)
-                        val polygonArea = abs(Imgproc.contourArea(polygon))
-                        val rectangularity = polygonArea / (rect.width.toDouble() * rect.height.coerceAtLeast(1))
-                        if (ratio in 0.38..2.65 && rectangularity > 0.42) {
-                            val score = area * (0.65 + rectangularity * 0.35)
-                            if (score > bestScore) {
-                                bestScore = score
-                                best = orderCorners(points)
-                            }
-                        }
-                    }
-                    polygon.release()
-                }
-                curve.release()
-                approx.release()
-            }
-            contours.forEach { it.release() }
-        }
-
-        blurred.release()
-        edges.release()
-        adaptive.release()
-        hierarchy.release()
-        kernel.release()
-        return best
-    }
-
-    private fun orderCorners(points: Array<Point>): List<Point> {
-        val centerX = points.map { it.x }.average()
-        val centerY = points.map { it.y }.average()
-        val sorted = points.sortedBy { atan2(it.y - centerY, it.x - centerX) }
-        val start = sorted.indices.minByOrNull { sorted[it].x + sorted[it].y } ?: 0
-        val rotated = (0 until 4).map { sorted[(start + it) % 4] }
-        return if (rotated[1].x >= rotated[3].x) rotated
-        else listOf(rotated[0], rotated[3], rotated[2], rotated[1])
+    private companion object {
+        const val RECTIFIED_FRAME_INTERVAL_MS = 400L
     }
 }
