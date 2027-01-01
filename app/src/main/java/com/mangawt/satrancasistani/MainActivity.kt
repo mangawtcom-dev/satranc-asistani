@@ -893,7 +893,7 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition, isStartingPo
             Text("Konum uyarıları: " + result.warnings.joinToString(" • "), color = Color(0xFFFFD38A), fontSize = 11.sp)
         }
         Text(
-            "Taş tanıma çalıştı. Henüz Stockfish hamle/taktik değerlendirmesi bağlanmadı.",
+            "Stockfish 19 ile en iyi hamle ve ana varyasyonlar yukarıdaki analiz düğmesinden gösterilebilir. Taktik motiflerin açıklaması henüz eklenmedi.",
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             color = Color(0xFFB8C8BD),
             fontSize = 11.sp
