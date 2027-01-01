@@ -103,7 +103,7 @@ jobs:
           test -x "$(command -v ninja)"
 
           cd "$SF_SOURCE"
-          ./build.sh arm64-v8a armeabi-v7a
+          bash ./build.sh arm64-v8a armeabi-v7a
 
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/armeabi-v7a"
