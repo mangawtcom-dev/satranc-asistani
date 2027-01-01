@@ -17,4 +17,4 @@
 
 | BUG-008 | İyileştirme eklendi / CI bekliyor | Universal APK 148 MB boyutundaydı | x86 ve x86_64 OpenCV kütüphaneleri fiziksel telefon paketi içinde taşınıyordu | APK arm64-v8a ve armeabi-v7a ile sınırlandırıldı | Yeni APK boyutu ve gerçek ARM telefona kurulum |
 
-| BUG-009 | 0.4.0 fotoğraf tanıma akışına alındı / CI bekliyor | Fotoğraf çekip perspektif düzelttikten sonra taşlar tanınmıyor ve başka sonuç çıkmıyordu | Önceki sürümlerde ONNX modeli ve sınıflandırma pipeline'ı uygulamaya hiç bağlanmamıştı | Fiziksel corner detector + piece detector + 12 sınıflı classifier + 64 kare/FEN sonucu fotoğraf akışına bağlandı | CI model indirme/derleme ve gerçek Android cihaz testleri |
+| BUG-009 | 0.4.0 fotoğraf tanıma akışı eklendi / CI #44 başarılı / gerçek cihaz testi bekliyor | Fotoğraf çekip perspektif düzelttikten sonra taşlar tanınmıyor ve başka sonuç çıkmıyordu | Önceki sürümlerde ONNX modeli ve sınıflandırma pipeline'ı uygulamaya hiç bağlanmamıştı | Fiziksel corner detector + piece detector + 12 sınıflı classifier + 64 kare/FEN sonucu fotoğraf akışına bağlandı | CI model indirme/derleme ve gerçek Android cihaz testleri |
