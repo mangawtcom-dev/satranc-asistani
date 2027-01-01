@@ -2,10 +2,10 @@
 
 ## Otomatik birim testleri
 
-- [x] Beyaz taraf altta iken görüntü koordinatlarının standart satranç karelerine eşlenmesi.
-- [x] Siyah taraf altta iken her iki eksenin 180° döndürülmesi.
-- [x] Başlangıç dizilişinin FEN önekinin doğrulanması.
-- [x] Boş kare sorgusunun null döndürmesi.
+- [ ] Beyaz taraf altta iken görüntü koordinatlarının standart satranç karelerine eşlenmesi.
+- [ ] Siyah taraf altta iken her iki eksenin 180° döndürülmesi.
+- [ ] Başlangıç dizilişinin FEN önekinin doğrulanması.
+- [ ] Boş kare sorgusunun null döndürmesi.
 
 ## Aşama 1 — Kamera ve kılavuz
 
