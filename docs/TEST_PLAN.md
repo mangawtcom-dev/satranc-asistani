@@ -88,3 +88,12 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Düşük güvenli yanlış pozitifler arayüzde görünür.
 - [ ] Sayaçlar birbiriyle tutarlı (sınıflandırılan kare <= atanan kare <= dedektör kutusu).
 - [ ] Gerçek cihazda farklı ışık ve tahta setlerinde kontrol.
+
+## 0.4.2 — Taş-kare eşleme
+
+- [ ] Uzun taşların alt-orta temas noktası kare eşlemesinde kullanılıyor.
+- [ ] Temas noktası dışarıdaysa merkez yedeği uygulanıyor.
+- [ ] Tahta dışında kalan kutu sayısı ekranda gösteriliyor.
+- [ ] Aynı kareye çakışan tespit sayısı ekranda gösteriliyor.
+- [ ] Kullanıcının aynı fotoğrafında 29 dedektör kutusundan daha fazlası karelere doğru yerleşiyor veya kaybolma nedeni sayımla açıklanıyor.
+- [ ] Yeni kod CI test ve APK derlemesini geçiyor.

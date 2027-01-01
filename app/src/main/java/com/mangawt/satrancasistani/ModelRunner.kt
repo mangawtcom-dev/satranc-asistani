@@ -316,7 +316,10 @@ class ModelRunner(private val context: Context) {
         val cornerDetectionConfidence: Double? = null,
         val detectorBoxCount: Int = 0,
         val assignedSquareCount: Int = 0,
-        val classifiedSquareCount: Int = 0
+        val classifiedSquareCount: Int = 0,
+        val mappingOutOfBoardCount: Int = 0,
+        val mappingCollisionCount: Int = 0,
+        val mappingCenterFallbackCount: Int = 0
     )
 
     private fun squareName(sqIdx: Int): String {
@@ -330,7 +333,10 @@ class ModelRunner(private val context: Context) {
         isPhysical: Boolean,
         cornerConfidence: Double?,
         detectorBoxCount: Int = results.size,
-        assignedSquareCount: Int = results.size
+        assignedSquareCount: Int = results.size,
+        mappingOutOfBoardCount: Int = 0,
+        mappingCollisionCount: Int = 0,
+        mappingCenterFallbackCount: Int = 0
     ): ClassifyResult {
         // Fill all 64 squares -- missing entries are implicitly Empty,
         // matching build_classify_response's full chess.SQUARES loop.
@@ -370,7 +376,10 @@ class ModelRunner(private val context: Context) {
             cornerDetectionConfidence = if (isPhysical) cornerConfidence else null,
             detectorBoxCount = detectorBoxCount,
             assignedSquareCount = assignedSquareCount,
-            classifiedSquareCount = results.size
+            classifiedSquareCount = results.size,
+            mappingOutOfBoardCount = mappingOutOfBoardCount,
+            mappingCollisionCount = mappingCollisionCount,
+            mappingCenterFallbackCount = mappingCenterFallbackCount
         )
     }
 
@@ -509,7 +518,8 @@ class ModelRunner(private val context: Context) {
                 )
             }
 
-            val assignments = BoardMapper.assignPiecesToSquares(pieces, corners)
+            val mapping = BoardMapper.assignPiecesToSquaresDetailed(pieces, corners)
+            val assignments = mapping.assignments
 
             val crops = mutableMapOf<Int, Mat>()
             for ((sqIdx, assignment) in assignments) {
@@ -545,7 +555,10 @@ class ModelRunner(private val context: Context) {
                 isPhysical = true,
                 cornerConfidence = null,
                 detectorBoxCount = pieces.size,
-                assignedSquareCount = assignments.size
+                assignedSquareCount = assignments.size,
+                mappingOutOfBoardCount = mapping.outOfBoardCount,
+                mappingCollisionCount = mapping.collisionCount,
+                mappingCenterFallbackCount = mapping.centerFallbackCount
             )
         } finally {
             mat.release()

@@ -13,7 +13,10 @@ data class PhysicalBoardRecognition(
     val detectedPieceCount: Int,
     val detectorBoxCount: Int,
     val assignedSquareCount: Int,
-    val classifiedSquareCount: Int
+    val classifiedSquareCount: Int,
+    val mappingOutOfBoardCount: Int,
+    val mappingCollisionCount: Int,
+    val mappingCenterFallbackCount: Int
 )
 
 /** On-device physical chessboard detector and piece classifier. */
@@ -82,7 +85,10 @@ class PhysicalBoardRecognizer(context: Context) {
                 detectedPieceCount = labels.values.count { it != "Empty" },
                 detectorBoxCount = raw.detectorBoxCount,
                 assignedSquareCount = raw.assignedSquareCount,
-                classifiedSquareCount = raw.classifiedSquareCount
+                classifiedSquareCount = raw.classifiedSquareCount,
+                mappingOutOfBoardCount = raw.mappingOutOfBoardCount,
+                mappingCollisionCount = raw.mappingCollisionCount,
+                mappingCenterFallbackCount = raw.mappingCenterFallbackCount
             )
         } finally {
             if (workingBitmap !== bitmap && !workingBitmap.isRecycled) workingBitmap.recycle()

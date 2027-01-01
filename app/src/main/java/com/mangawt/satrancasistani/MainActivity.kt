@@ -111,7 +111,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.4.1 • İlk fiziksel taş tanıma prototipi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.4.2 • Taş-kare eşleme iyileştirmesi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -546,6 +546,12 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
             "Dedektör: ${result.detectorBoxCount} • Kareye yerleşen: ${result.assignedSquareCount} • Sınıflandırılan: ${result.classifiedSquareCount}",
             modifier = Modifier.fillMaxWidth(),
             color = Color(0xFFB8C8BD),
+            fontSize = 11.sp
+        )
+        Text(
+            "Tahta dışında: ${result.mappingOutOfBoardCount} • Aynı kare çakışması: ${result.mappingCollisionCount} • Merkez yedeği: ${result.mappingCenterFallbackCount}",
+            modifier = Modifier.fillMaxWidth(),
+            color = if (result.mappingOutOfBoardCount + result.mappingCollisionCount > 0) Color(0xFFFFD38A) else Color(0xFFB8C8BD),
             fontSize = 11.sp
         )
         Text(

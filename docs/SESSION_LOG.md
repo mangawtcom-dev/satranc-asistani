@@ -61,3 +61,12 @@
 - Dedektör kutusu, atanan kare ve sınıflandırılan kare sayaçları arayüze eklendi.
 - Tespit edilmeyen karelerin güveni 0.0 olarak ayarlandı; boş kare artık doğrulanmış bir görsel sınıf gibi sunulmuyor.
 - 0.4.1 CI ve saha testi bekliyor. Daha düşük eşik yanlış pozitif oluşturabilir; sonuç gerçek cihaz fotoğrafıyla ölçülmeli.
+
+## 2027-01-01 — Oturum 006 / taş-kare eşleme iyileştirmesi 0.4.2
+
+- Kullanıcı saha ölçümü: dedektör 29 kutu, kareye yerleşen 26, sınıflandırılan 26.
+- Sınıflandırıcı tüm eşlenmiş kareleri işliyor; ilk kayıp eşleme aşamasında (3 kutu).
+- Önceki BoardMapper taşın tam kutu merkezini kareye atıyordu. Uzun taşlarda kutu merkezi taşın bastığı kareden kayabiliyor.
+- Eşleme artık kutunun alt-orta temas noktasını kullanıyor; temas noktası tahta dışında kalırsa kutu merkezi yedek olarak deneniyor.
+- Tahta dışına düşen kutu, aynı kareye çakışan kutu ve merkez-yedeği sayıları artık ayrıca ekranda gösteriliyor.
+- 0.4.2 CI ve aynı fotoğrafla tekrar saha testi bekliyor.

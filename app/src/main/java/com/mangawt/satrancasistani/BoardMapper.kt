@@ -3,6 +3,7 @@ import org.opencv.calib3d.Calib3d
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
+import kotlin.math.max
 
 /**
  * Direct Kotlin port of backend/detection/board_mapper.py.
@@ -100,42 +101,84 @@ object BoardMapper {
         return "$fileChar${rank + 1}"
     }
 
+    data class AssignmentResult(
+        val assignments: Map<Int, SquareAssignment>,
+        val outOfBoardCount: Int,
+        val collisionCount: Int,
+        val centerFallbackCount: Int
+    )
+
     /**
-     * Direct port of assign_pieces_to_squares(pieces, corners_np).
-     *
-     * Conflict resolution (Q5 decision, kept identical): if multiple pieces
-     * map to the same square, keep the one with the highest confidence.
-     *
-     * Returns: square index -> SquareAssignment. Squares with no detected
-     * piece are absent from the map (treated as Empty downstream, same as
-     * the Python version).
+     * A chess piece belongs to the square under its base, not the visual
+     * center of its full body. Tall pieces have bounding boxes whose center
+     * can sit one or more squares away from the square they physically stand on.
+     * Use a point just above the bottom edge to avoid shadow pixels.
      */
-    fun assignPiecesToSquares(pieces: List<Piece>, corners: List<CornerOrdering.Point>?): Map<Int, SquareAssignment> {
-        if (pieces.isEmpty() || corners == null) return emptyMap()
+    fun contactPoint(piece: Piece): Pair<Double, Double> {
+        val boxHeight = (piece.bbox[3] - piece.bbox[1]).coerceAtLeast(1.0)
+        val inset = max(1.0, boxHeight * 0.04)
+        return Pair(piece.centerX, piece.bbox[3] - inset)
+    }
 
-        val homography = computeHomography(corners) ?: return emptyMap()
+    private fun isInsideBoard(point: Pair<Double, Double>): Boolean =
+        point.first >= 0.0 && point.first < 8.0 &&
+            point.second >= 0.0 && point.second < 8.0
 
-        // First pass -- transform all centers, record square assignment
-        val candidates = mutableListOf<Pair<Int, SquareAssignment>>()
-        for (piece in pieces) {
-            val (bx, by) = transformPoint(homography, piece.centerX, piece.centerY)
-
-            // Skip if center lands outside the board (bad detection artifact)
-            if (bx < 0.0 || bx > 8.0 || by < 0.0 || by > 8.0) continue
-
-            val (sqIdx, _, _) = centerToSquare(bx, by)
-            candidates.add(
-                sqIdx to SquareAssignment(
-                    piece = piece,
-                    boardX = bx,
-                    boardY = by,
-                    squareIndex = sqIdx,
-                    squareName = squareName(sqIdx)
-                )
-            )
+    /**
+     * Maps the base/contact point of each detected piece into the board.
+     * If the base point is just outside the detected quadrilateral (e.g. a
+     * detector box includes a few shadow pixels), the box center is tried as
+     * a fallback. Collisions and out-of-board detections are reported instead
+     * of being silently discarded.
+     */
+    fun assignPiecesToSquaresDetailed(
+        pieces: List<Piece>,
+        corners: List<CornerOrdering.Point>?
+    ): AssignmentResult {
+        if (pieces.isEmpty() || corners == null) {
+            return AssignmentResult(emptyMap(), outOfBoardCount = pieces.size, collisionCount = 0, centerFallbackCount = 0)
         }
 
-        // Second pass -- resolve conflicts (highest confidence wins per square)
+        val homography = computeHomography(corners)
+            ?: return AssignmentResult(emptyMap(), outOfBoardCount = pieces.size, collisionCount = 0, centerFallbackCount = 0)
+
+        val candidates = mutableListOf<Pair<Int, SquareAssignment>>()
+        var outOfBoardCount = 0
+        var centerFallbackCount = 0
+
+        try {
+            for (piece in pieces) {
+                val contact = contactPoint(piece)
+                var mapped = transformPoint(homography, contact.first, contact.second)
+
+                if (!isInsideBoard(mapped)) {
+                    val center = transformPoint(homography, piece.centerX, piece.centerY)
+                    if (isInsideBoard(center)) {
+                        mapped = center
+                        centerFallbackCount++
+                    } else {
+                        outOfBoardCount++
+                        continue
+                    }
+                }
+
+                val (sqIdx, _, _) = centerToSquare(mapped.first, mapped.second)
+                candidates.add(
+                    sqIdx to SquareAssignment(
+                        piece = piece,
+                        boardX = mapped.first,
+                        boardY = mapped.second,
+                        squareIndex = sqIdx,
+                        squareName = squareName(sqIdx)
+                    )
+                )
+            }
+        } finally {
+            homography.release()
+        }
+
+        // If multiple boxes map to one square, retain the strongest detection
+        // and expose the number of collisions in the UI for diagnosis.
         val squareAssignments = mutableMapOf<Int, SquareAssignment>()
         for ((sqIdx, assignment) in candidates) {
             val existing = squareAssignments[sqIdx]
@@ -144,6 +187,19 @@ object BoardMapper {
             }
         }
 
-        return squareAssignments
+        val collisions = (candidates.size - squareAssignments.size).coerceAtLeast(0)
+        return AssignmentResult(
+            assignments = squareAssignments,
+            outOfBoardCount = outOfBoardCount,
+            collisionCount = collisions,
+            centerFallbackCount = centerFallbackCount
+        )
     }
+
+    /** Backward-compatible convenience API. */
+    fun assignPiecesToSquares(
+        pieces: List<Piece>,
+        corners: List<CornerOrdering.Point>?
+    ): Map<Int, SquareAssignment> = assignPiecesToSquaresDetailed(pieces, corners).assignments
+
 }

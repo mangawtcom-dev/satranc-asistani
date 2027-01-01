@@ -12,8 +12,8 @@ android {
         applicationId = "com.mangawt.satrancasistani"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.4.1"
+        versionCode = 11
+        versionName = "0.4.2"
 
         // This app targets physical Android phones; omit x86 emulator binaries from the APK.
         ndk {
