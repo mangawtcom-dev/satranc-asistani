@@ -15,6 +15,9 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.*
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -225,6 +228,56 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
         acceptedMoveHistory = moveTracker.moveHistory
     }
 
+    var live by remember { mutableStateOf(false) }
+    var previewSurface by remember { mutableStateOf<PreviewView?>(null) }
+    var liveMessage by remember { mutableStateOf("") }
+    val dispatcher = remember { photoExecutor.asCoroutineDispatcher() }
+
+
+    LaunchedEffect(live, previewSurface, lifecycleOwner, whiteAtBottom) {
+        val surface = previewSurface ?: return@LaunchedEffect
+        if (!live) return@LaunchedEffect
+        val orientation = whiteAtBottom
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val gate = LivePositionGate()
+            liveMessage = "Tahtanın tamamını kadraja alın"
+            while (isActive) {
+                delay(650)
+                val frame = surface.bitmap
+                val result = if (frame == null) null else withContext(dispatcher) {
+                    try {
+                        recognizer.detectCorners(frame)?.let { corners ->
+                            recognizer.recognize(frame, corners, orientation)
+                        }
+                    } catch (error: Exception) {
+                        android.util.Log.w("LiveBoard", "Tahta okunamadı", error)
+                        null
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+                ensureActive()
+                val trusted = result?.takeIf {
+                    it.lowConfidenceSquares.isEmpty() && it.warnings.isEmpty() &&
+                        it.mappingCollisionCount == 0 && it.mappingOutOfBoardCount == 0
+                }
+                boardIsSynced = false
+                if (gate.confirmed(trusted?.fen, !moveTracker.isStarted) && trusted != null) {
+                    trackRecognizedPosition(trusted)
+                    liveMessage = moveTrackingMessage
+                } else {
+                    liveMessage = when {
+                        result == null -> "Tahta okunamadı. Dört köşeyi kadraja alın."
+                        trusted == null -> "Taşlar net değil. Elinizi tahtadan çekin."
+                        !moveTracker.isStarted -> "Başlangıç dizilişi bekleniyor"
+                        else -> "Konum doğrulanıyor…"
+                    }
+                }
+            }
+        }
+    }
+
+
     fun runStockfishAnalysis() {
         val result = recognition ?: return
         if (isStockfishAnalyzing) return
@@ -253,8 +306,8 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
         }
     }
 
-    DisposableEffect(photoExecutor) {
-        onDispose { photoExecutor.shutdown() }
+    DisposableEffect(dispatcher) {
+        onDispose { dispatcher.close() }
     }
 
     fun runPieceRecognition() {
@@ -314,8 +367,9 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 factory = { ctx ->
                     val previewView = PreviewView(ctx).apply {
                         scaleType = PreviewView.ScaleType.FILL_CENTER
-                        implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     }
+                    previewSurface = previewView
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                     cameraProviderFuture.addListener({
                         try {
@@ -349,7 +403,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
             )
 
             Text(
-                "KAMERA HAZIR • FOTOĞRAFTA ÖNCE TAŞLAR ALGILANACAK",
+                if (live) liveMessage + acceptedMoveHistory.lastOrNull()?.let { " • Son hamle $it" }.orEmpty() else "Tahtanın tamamını kadraja alın",
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                     .background(Color(0xCC101512), RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -362,7 +416,14 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    enabled = !isCapturing && captureUseCase != null && (live || startingPositionMode || moveTracker.isStarted),
+                    onClick = {
+                        liveMessage = "Tahta aranıyor…"
+                        live = !live
+                    }
+                ) { Text(if (live) "Canlı takibi durdur" else "Canlı takibi başlat") }
+                if (!live) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = startingPositionMode,
                         onClick = { startingPositionMode = true },
@@ -374,7 +435,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                         label = { Text("Oyun ortası") }
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!live) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = whiteAtBottom,
                         onClick = { whiteAtBottom = true },
@@ -386,7 +447,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                         label = { Text("Siyah altta") }
                     )
                 }
-                Button(
+                if (!live) Button(
                     onClick = {
                         val capture = captureUseCase
                         val whiteBottomSnapshot = whiteAtBottom

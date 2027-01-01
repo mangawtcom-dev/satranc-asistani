@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "feature/legal-move-tracking" ]
+    branches: [ "main", "feature/legal-move-tracking", "live-camera" ]
   pull_request:
     branches: [ "main", "feature/piece-confidence-report" ]
   workflow_dispatch:
