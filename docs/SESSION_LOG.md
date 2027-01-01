@@ -96,3 +96,26 @@
 - OOM ve LinkageError ayrı yakalanıp işlem aşamasıyla birlikte gösterilir.
 - Actions güncellendi: checkout@v7, setup-java@v6, setup-gradle@v6, upload-artifact@v7.
 - 0.5.1 CI ve gerçek telefon testi bekliyor.
+
+
+## 2027-01-01 — Oturum 009 / yasal hamle takibi temeli 0.6.0
+
+- Kullanıcının nihai hedefi fotoğrafta taş sınıflandırmanın ötesinde, fiziksel tahtayı otomatik takip edip hamle/taktik önermek olarak netleştirildi.
+- Mevcut uygulama kodu incelendi: kamera yalnızca fotoğraf çekiyor; sürekli konum takibi ve Stockfish bağlantısı yok.
+- Chesslib 1.3.7 eklendi; hamle kuralları uygulama içine yeniden yazılmadı.
+- ChessMoveTracker eklendi: yeni gözlem yalnızca önceki kabul edilen durumdan tam bir yasal hamleyle oluşuyorsa kaydedilir.
+- Değişmeyen, geçersiz veya birden fazla hamleyle eşleşen gözlem oyun durumunu değiştirmez.
+- Hamle geçmişi UCI notasyonuyla tutulur; oyun akışı içindeki rok/geçerken alma hakları kabul edilmiş hamlelerden korunur.
+- Fotoğrafın geçmişi kanıtlayamayacağı için başlangıç konumunda yalnızca tam standart diziliş + beyaz hamlede durumunda başlangıç hakları açılır; diğer başlangıç görüntülerinde rok/geçerken alma hakları güvenli biçimde kapatılır.
+- ChessMoveTracker için başlangıç, birden fazla hamle, değişmeyen görüntü, geçersiz hamle ve reset testleri eklendi.
+- Chesslib Apache 2.0 lisansı ve üçüncü taraf bildirimi eklendi.
+- Bu adım henüz kameranın sürekli kare akışına bağlanmadı; Stockfish motoru da henüz projeye eklenmedi. CI sonucu bekleniyor.
+
+
+- Stockfish 19 UCI süreci için Kotlin sarmalayıcı eklendi; FEN doğrulaması, UCI el sıkışması, analiz derinliği, MultiPV, en iyi hamle ve varyasyon ayrıştırması yapılıyor.
+- Stockfish 19 Android ARM64 ve ARMv7 kaynak/build revizyonu sabitlendi; CI NDK 27 ile ayrı motor yürütülebilir dosyalarını derliyor.
+- Stockfish NNUE ağı sabit dosya adı ve SHA-256 ile CI'da doğrulanıyor; ağ uygulama varlıklarından çalışma klasörüne çıkarılıyor.
+- Android uygulamasına Stockfish analiz düğmesi eklendi; tanınmış ve düşük güvenli karesi bulunmayan konumda en iyi hamle ile üç ana varyasyon istenebiliyor.
+- UCI ayrıştırıcısı için birim testleri eklendi.
+- Stockfish GPL-3.0 lisansı, karşılık gelen kaynak/build deposu ve sabit commit üçüncü taraf bildirimlerine eklendi.
+- Kamera henüz canlı ImageAnalysis akışında sürekli tarama yapmıyor. Bu sürümde ardışık fotoğraflar üzerinden hamle izleme var; canlı takip ve doğal dil taktik açıklamaları sonraki aşamada.

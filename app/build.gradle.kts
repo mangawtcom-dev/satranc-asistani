@@ -12,8 +12,8 @@ android {
         applicationId = "com.mangawt.satrancasistani"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.5.2"
+        versionCode = 15
+        versionName = "0.6.0"
 
         // This app targets physical Android phones; omit x86 emulator binaries from the APK.
         ndk {
@@ -22,6 +22,9 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    // Stockfish is an executable packaged as a native-library asset and launched via UCI.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -46,6 +49,7 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax")
     implementation("org.opencv:opencv:4.10.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.0")
+    implementation("com.github.bhlangonijr:chesslib:1.3.7")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

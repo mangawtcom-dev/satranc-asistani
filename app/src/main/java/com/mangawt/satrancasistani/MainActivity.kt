@@ -143,7 +143,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.5.2 • Taş sınıflandırma raporu", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.6.0 • Yasal hamle takibi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -155,8 +155,16 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val photoExecutor = remember { Executors.newSingleThreadExecutor() }
     val recognizer = remember(context) { PhysicalBoardRecognizer(context) }
+    val moveTracker = remember { ChessMoveTracker() }
+    val stockfish = remember(context) { StockfishUciEngine(context) }
 
     var cameraError by remember { mutableStateOf(false) }
+    var moveTrackingMessage by remember { mutableStateOf("") }
+    var acceptedMoveHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var boardIsSynced by remember { mutableStateOf(false) }
+    var isStockfishAnalyzing by remember { mutableStateOf(false) }
+    var stockfishAnalysis by remember { mutableStateOf<StockfishAnalysis?>(null) }
+    var stockfishError by remember { mutableStateOf("") }
     var captureUseCase by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
 
@@ -178,6 +186,72 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
     val orientationChanged = recognition != null &&
         (whiteAtBottom != analyzedWhiteAtBottom || sideToMove != analyzedSideToMove)
+
+    fun trackRecognizedPosition(result: PhysicalBoardRecognition) {
+        stockfishAnalysis = null
+        stockfishError = ""
+        if (result.lowConfidenceSquares.isNotEmpty()) {
+            boardIsSynced = false
+            moveTrackingMessage = "Konum güveni yetersiz. Yanlış hamle kaydetmemek için oyun geçmişi güncellenmedi."
+            return
+        }
+
+        when (val trackingResult = if (moveTracker.isStarted) {
+            moveTracker.observe(result.fen)
+        } else {
+            moveTracker.start(result.fen)
+        }) {
+            is ChessMoveTracker.Result.Started -> {
+                boardIsSynced = true
+                moveTrackingMessage = if (trackingResult.historyComplete) {
+                    "Oyun takibi başladı. Başlangıç dizilişi doğrulandı."
+                } else {
+                    "Konum başlangıç kabul edildi. Önceki oyun geçmişi bilinmediği için özel haklar doğrulanamıyor."
+                }
+            }
+            ChessMoveTracker.Result.NoChange -> {
+                boardIsSynced = true
+                moveTrackingMessage = "Tahtada yeni bir hamle algılanmadı."
+            }
+            is ChessMoveTracker.Result.MoveAccepted -> {
+                boardIsSynced = true
+                moveTrackingMessage = "Yasal hamle doğrulandı: ${trackingResult.uci}"
+            }
+            is ChessMoveTracker.Result.Rejected -> {
+                boardIsSynced = false
+                moveTrackingMessage = trackingResult.reason
+            }
+        }
+        acceptedMoveHistory = moveTracker.moveHistory
+    }
+
+    fun runStockfishAnalysis() {
+        val result = recognition ?: return
+        if (isStockfishAnalyzing) return
+        if (result.lowConfidenceSquares.isNotEmpty() || !moveTracker.isStarted || !boardIsSynced) {
+            stockfishError = "Motor analizi için güvenilir bir başlangıç konumu gerekli."
+            return
+        }
+
+        val fenToAnalyze = moveTracker.currentFen ?: result.fen
+        isStockfishAnalyzing = true
+        stockfishAnalysis = null
+        stockfishError = ""
+        photoExecutor.execute {
+            var analysis: StockfishAnalysis? = null
+            var failure = ""
+            try {
+                analysis = stockfish.analyze(fenToAnalyze, depth = 15, multiPv = 3)
+            } catch (error: Exception) {
+                failure = error.message ?: "Stockfish analizi başarısız."
+            }
+            mainExecutor.execute {
+                isStockfishAnalyzing = false
+                stockfishAnalysis = analysis
+                stockfishError = failure
+            }
+        }
+    }
 
     DisposableEffect(photoExecutor) {
         onDispose { photoExecutor.shutdown() }
@@ -218,6 +292,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 isAnalyzing = false
                 if (result != null) {
                     recognition = result
+                    trackRecognizedPosition(result)
                     analyzedWhiteAtBottom = whiteBottomSnapshot
                     analyzedSideToMove = turnSnapshot
                     photoMessage = result.detectedPieceCount.toString() +
@@ -417,6 +492,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                             geometryInlierCount = detectedGeometryInliers
                                             manualCornerMode = false
                                             recognition = result
+                                            if (result != null) trackRecognizedPosition(result)
                                             analyzedWhiteAtBottom = whiteBottomSnapshot
                                             analyzedSideToMove = turnSnapshot
                                             analysisError = failure
@@ -516,6 +592,47 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
                 if (recognition != null && !orientationChanged) {
                     BoardRecognitionPanel(recognition!!, isStartingPosition = startingPositionMode)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Button(
+                            onClick = { runStockfishAnalysis() },
+                            enabled = !isStockfishAnalyzing && recognition!!.lowConfidenceSquares.isEmpty() && moveTracker.isStarted && boardIsSynced,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isStockfishAnalyzing) "STOCKFISH ANALİZ EDİYOR…" else "STOCKFISH İLE ANALİZ ET")
+                        }
+                        if (stockfishError.isNotBlank()) {
+                            Text(stockfishError, color = Color(0xFFFFD38A), fontSize = 12.sp)
+                        }
+                        stockfishAnalysis?.let { StockfishAnalysisPanel(it) }
+                    }
+                    if (moveTrackingMessage.isNotBlank()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Text("YASAL HAMLE TAKİBİ", color = Color(0xFF8BCF9B), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(moveTrackingMessage, color = Color.White, fontSize = 12.sp)
+                            if (acceptedMoveHistory.isNotEmpty()) {
+                                Text(
+                                    "Doğrulanan hamleler: ${acceptedMoveHistory.joinToString(" ")}",
+                                    color = Color(0xFFB8C8BD),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    moveTracker.reset()
+                                    boardIsSynced = false
+                                    acceptedMoveHistory = emptyList()
+                                    moveTrackingMessage = "Oyun geçmişi sıfırlandı. Sonraki tanınan konum yeni başlangıç olacak."
+                                }
+                            ) {
+                                Text("OYUN TAKİBİNİ SIFIRLA")
+                            }
+                        }
+                    }
                     if (recognition!!.lowConfidenceSquares.isNotEmpty()) {
                         Text(
                             "Düşük güvenli kareler: " + recognition!!.lowConfidenceSquares.joinToString {
@@ -783,9 +900,55 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition, isStartingPo
             Text("Konum uyarıları: " + result.warnings.joinToString(" • "), color = Color(0xFFFFD38A), fontSize = 11.sp)
         }
         Text(
-            "Taş tanıma çalıştı. Henüz Stockfish hamle/taktik değerlendirmesi bağlanmadı.",
+            "Stockfish 19 ile en iyi hamle ve ana varyasyonlar yukarıdaki analiz düğmesinden gösterilebilir. Taktik motiflerin açıklaması henüz eklenmedi.",
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             color = Color(0xFFB8C8BD),
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun StockfishAnalysisPanel(analysis: StockfishAnalysis) {
+    fun formatUci(move: String): String {
+        if (move.length < 4) return move
+        val promotion = if (move.length > 4) "=${move.substring(4).uppercase()}" else ""
+        return "${move.substring(0, 2)}→${move.substring(2, 4)}$promotion"
+    }
+
+    fun formatScore(variation: StockfishVariation): String {
+        variation.scoreMate?.let { return "Mat ${if (it > 0) "+" else ""}$it" }
+        variation.scoreCentipawns?.let {
+            return String.format(java.util.Locale.ROOT, "%+.2f", it / 100.0)
+        }
+        return "—"
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text("STOCKFISH 19 • EN İYİ HAMLE", color = Color(0xFF8BCF9B), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(
+            formatUci(analysis.bestMove),
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (analysis.variations.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            analysis.variations.forEach { variation ->
+                Text(
+                    "${variation.multiPv}. ${formatScore(variation)}  •  " +
+                        variation.moves.take(7).joinToString(" ") { formatUci(it) },
+                    color = Color(0xFFB8C8BD),
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Text(
+            "Puanlar Stockfish UCI değerlendirmesidir; en iyi hamlenin sahadaki etkisi konumun doğru tanınmasına bağlıdır.",
+            color = Color(0xFFFFD38A),
             fontSize = 11.sp
         )
     }
