@@ -61,7 +61,7 @@ private fun ChessAssistantApp() {
         ) {
             Text("SATRANÇ ASİSTANI", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
-            Text("Gerçek tahtan için otomatik kamera takibi", color = Color(0xFFB8C8BD), fontSize = 13.sp)
+            Text("Gerçek tahta için kamera ve konum analizi", color = Color(0xFFB8C8BD), fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
 
             Box(
@@ -84,14 +84,14 @@ private fun ChessAssistantApp() {
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Tahtayı kameraya göster; çerçeve otomatik bulmaya çalışır.", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("Tahtayı kameraya göster; sınır algılama prototipi çalışır.", color = Color.White, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(5.dp))
             Text(
-                "Deneysel tahta sınırı algılama. Tahta net ve büyük görünmeli; taş tanıma bu sürümde henüz yok.",
+                "Bu sürümde sanal konum modeli eklendi. Taşları otomatik tanıyan eğitilmiş model henüz bağlı değil; ekrandaki durum taş tanıma sonucu değildir.",
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.2.0 • Otomatik tahta algılama denemesi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.3.0 • Gizli sanal tahta altyapısı", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -144,7 +144,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
         BoardDetectionOverlay(corners = detectedCorners, modifier = Modifier.fillMaxSize())
 
         Text(
-            if (detectedCorners == null) "TAHTA ARANIYOR…" else "TAHTA ALGILANDI",
+            if (detectedCorners == null) "TAHTA SINIRI ARANIYOR…" else "SINIR ADAYI BULUNDU",
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                 .background(Color(0xCC101512), RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -174,7 +174,6 @@ private fun BoardDetectionOverlay(corners: List<Float>?, modifier: Modifier = Mo
         }
         drawPath(outline, Color(0xFF8BCF9B), style = Stroke(width = 4.dp.toPx()))
 
-        // Draw a perspective-aware 8x8 grid by interpolating between the four detected corners.
         fun between(a: Offset, b: Offset, t: Float) =
             Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
         for (i in 1..7) {
