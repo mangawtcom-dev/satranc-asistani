@@ -27,3 +27,8 @@
 - Otomatik bulma başarısız olursa kullanıcı fotoğraf üzerinde dört köşeyi elle seçebiliyor.
 - Seçilen köşeler `BoardRectifier` ile 512×512 görüntüye dönüştürülüyor.
 - Fotoğraf akışının gerçek cihaz testi ve CI derlemesi bekleniyor; taş tanıma modeli hâlâ bağlı değil.
+
+- Ortak algılayıcıdaki Array/List tür uyuşmazlığı CI günlüğünden tespit edilip düzeltildi (BUG-007).
+- GitHub Actions #37 başarılı: `testDebugUnitTest assembleDebug` tamamlandı.
+- Test APK artifact ID: `18408187679`; dosya adı `satranc-asistani-0.3.3-debug-apk.zip`.
+- Üretilen APK sürümü 0.3.3 (versionCode 7). Gerçek cihaz/fotoğraf akışı testi henüz yapılmadı.
