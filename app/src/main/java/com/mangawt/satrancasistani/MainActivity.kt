@@ -91,7 +91,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.3.1 • Tahta düzeltme altyapısı eklendi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.3.2 • Canlı perspektif düzeltme altyapısı", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -128,7 +128,10 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                             analysisExecutor,
                             BoardDetectionAnalyzer(
                                 previewView = previewView,
-                                onBoardDetected = { corners -> detectedCorners = corners },
+                                onBoardDetected = { corners ->
+                                    detectedCorners = corners
+                                    if (corners == null) rectifiedFrameReady = false
+                                },
                                 onRectifiedFrame = { png ->
                                     // The normalized frame is ready for a future on-device piece model.
                                     // Do not retain full camera frames in Compose state.
