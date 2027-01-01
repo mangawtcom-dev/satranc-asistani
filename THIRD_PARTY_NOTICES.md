@@ -21,3 +21,16 @@ https://github.com/bhlangonijr/chesslib
 Chesslib is distributed under the Apache License 2.0. The complete license text is stored in `THIRD_PARTY_LICENSES/Chesslib-Apache-2.0.txt`.
 
 Stockfish is not yet bundled in this milestone.
+
+
+## Stockfish 19 — UCI chess engine
+
+The Android app packages Stockfish 19 as a separate executable and communicates with it through the Universal Chess Interface (UCI). The engine is not linked into the Kotlin application process.
+
+- Upstream Stockfish release: `sf_19`, official source commit `edb0d9db6731067ec50ce619ff372b463bc4dd5d`.
+- Corresponding Android source and reproducible build wrapper: https://github.com/bokaranovic/kibitz-stockfish/tree/9aeb8ab3c53989cae0baf1d13b32dbcb77454f1a
+- Pinned source/build revision used by CI: `9aeb8ab3c53989cae0baf1d13b32dbcb77454f1a`.
+- License: GNU General Public License version 3.0. Full text: `THIRD_PARTY_LICENSES/Stockfish-GPL-3.0.txt`.
+- NNUE evaluation network: `nn-1a298aa575a0.nnue`; downloaded from the Stockfish network endpoint and SHA-256 verified by CI.
+
+The engine is built for Android ARM64 and ARMv7 and is launched as a separate process. The corresponding source repository contains the Stockfish source and the CMake/build scripts used to produce the packaged executables. The Stockfish engine is provided without warranty; see the GPL-3.0 license.
