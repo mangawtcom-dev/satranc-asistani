@@ -12,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -101,7 +100,7 @@ private fun ChessAssistantApp() {
 
             Spacer(Modifier.height(12.dp))
             Text(
-                "Fotoğraf çekildiğinde tahta ve taşlar cihaz içinde analiz edilir.",
+                "Kamera önizlemesi tahta kenarını aramaz. Fotoğraf çekilince önce taşlar bulunur; başlangıç dizilişinde 4×8 taş düzeninden tahta hesaplanır.",
                 color = Color.White,
                 fontWeight = FontWeight.Medium
             )
@@ -124,8 +123,6 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val photoExecutor = remember { Executors.newSingleThreadExecutor() }
     val recognizer = remember(context) { PhysicalBoardRecognizer(context) }
 
-    var detectedCorners by remember { mutableStateOf<List<Float>?>(null) }
-    var rectifiedFrameReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
     var captureUseCase by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
@@ -226,34 +223,13 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                 }
                             captureUseCase = stillCapture
 
-                            val analysisExecutor = Executors.newSingleThreadExecutor()
-                            val analysis = ImageAnalysis.Builder()
-                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-                                .build()
-                            analysis.setAnalyzer(
-                                analysisExecutor,
-                                BoardDetectionAnalyzer(
-                                    previewView = previewView,
-                                    onBoardDetected = { corners ->
-                                        mainExecutor.execute {
-                                            detectedCorners = corners
-                                            if (corners == null) rectifiedFrameReady = false
-                                        }
-                                    },
-                                    onRectifiedFrame = { png ->
-                                        if (png.isNotEmpty()) {
-                                            mainExecutor.execute { rectifiedFrameReady = true }
-                                        }
-                                    }
-                                )
-                            )
+                            // The preview no longer searches for board borders.
+                            // Photo analysis starts with piece detection instead.
                             cameraProvider.unbindAll()
                             cameraProvider.bindToLifecycle(
                                 lifecycleOwner,
                                 CameraSelector.DEFAULT_BACK_CAMERA,
                                 preview,
-                                analysis,
                                 stillCapture
                             )
                         } catch (_: Exception) {
@@ -264,18 +240,12 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 }
             )
 
-            BoardDetectionOverlay(corners = detectedCorners, modifier = Modifier.fillMaxSize())
-
             Text(
-                when {
-                    detectedCorners == null -> "CANLI ARAMA • FOTOĞRAF İLE ANALİZ ET"
-                    rectifiedFrameReady -> "CANLI ARAMA • TAHTA ADAYI BULUNDU"
-                    else -> "CANLI ARAMA • SINIR ADAYI"
-                },
+                "KAMERA HAZIR • FOTOĞRAFTA ÖNCE TAŞLAR ALGILANACAK",
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
                     .background(Color(0xCC101512), RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
-                color = if (detectedCorners == null) Color.White else Color(0xFF8BCF9B),
+                color = Color.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )

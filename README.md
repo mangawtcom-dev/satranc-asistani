@@ -60,6 +60,8 @@ Fiziksel tahta algılama ve sınıflandırma kaynak kodu/model varlıkları MIT 
 
 ## 0.5.0 — Taşlardan tahta geometrisi (başlangıç dizilişi)
 
+- Canlı kamera önizlemesi artık eski tahta-sınırı analizini çalıştırmaz; yalnızca görüntüyü gösterir.
+- Fotoğraf çekildiğinde önce taş dedektörü çalışır.
 - Başlangıç dizilişi modu seçildiğinde önce taş dedektörü çalışır.
 - 32 taşın 4 dolu sıra × 8 sütun yerleşiminden, taş taban noktaları kullanılarak 8×8 tahta homografisi çıkarılır.
 - Tam tahta sınırı modeli yalnızca bu parça-temelli ızgara başarısızsa veya oyun ortası modu seçilmişse yedek olur.

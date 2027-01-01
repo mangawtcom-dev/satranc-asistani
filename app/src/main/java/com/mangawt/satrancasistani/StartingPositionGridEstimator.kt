@@ -72,7 +72,7 @@ object StartingPositionGridEstimator {
             val rankCounts = IntArray(4)
             fileClusters.labels.forEach { fileCounts[it]++ }
             rankClusters.labels.forEach { rankCounts[it]++ }
-            if (fileCounts.any { it < 2 } || rankCounts.any { it < 4 }) return@forEach
+            if (fileCounts.any { it < 1 } || rankCounts.any { it < 4 }) return@forEach
 
             val rowGaps = rankClusters.centers.zipWithNext { a, b -> b - a }
             if (rowGaps.any { it <= 0.0 }) return@forEach

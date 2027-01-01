@@ -80,3 +80,8 @@
 - İlk taş kutuları kare sınıflandırma aşamasına tekrar kullanılıyor.
 - Oyun ortası için parça dizilimi seyrek olduğundan köşe modeli yalnızca yedek olarak korunuyor.
 - Sürüm 0.5.0 / versionCode 12. CI ve saha testi bekliyor.
+
+- GitHub Actions #50 başarılı: parça-temelli 4×8 ızgara ilk prototipi model indirme, Kotlin derleme, JUnit ve APK üretimini geçti.
+- Son UI düzenlemesinde canlı önizlemeden eski ImageAnalysis/tahta-sınırı arama yolu kaldırıldı. Fotoğraf çekiminde taş dedektörü ilk adımdır; başlangıç dizilişinde grid taş noktalarından çıkarılır, köşe modeli yalnızca yedektir.
+- 4 sütun kümesinde tek tespit kalması da kabul edildi; 29/32 içinde üç tespit aynı dosyada eksik olsa bile RANSAC yeterli inlier varsa grid kurabilsin.
+- Bu son UI/algoritma toleransı güncellemesi için yeni CI bekleniyor.

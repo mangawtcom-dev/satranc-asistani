@@ -108,3 +108,7 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Yetersiz/karışık tespitlerde köşe modeli yedeğine düşer.
 - [ ] Oyun ortası seçeneğinde parça-temelli başlangıç ızgarası kullanılmaz.
 - [ ] Sentetik ve gerçek telefon fotoğraflarında yön/perspektif doğrulanır.
+
+- [ ] Canlı kamera önizlemesi tahta kenarı aramaz; kullanıcıyı fotoğraf çekmeye hazırlar.
+- [ ] Başlangıç dizilişinde fotoğraf çekildiğinde taş dedektörü köşe modelinden önce çalışır.
+- [ ] 29 tespit içinde üç eksik aynı dosya sütununda olsa bile grid çıkarma başarısız olmaz.
