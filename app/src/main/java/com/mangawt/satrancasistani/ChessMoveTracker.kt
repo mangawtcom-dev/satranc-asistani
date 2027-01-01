@@ -4,18 +4,18 @@ import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.move.Move
 
 /**
- * Reconciles a newly recognized physical-board snapshot with the last accepted
- * position. A frame is accepted only when exactly one legal chess move produces
+ * Reconciles a recognized physical-board snapshot with the last accepted
+ * position. A snapshot is accepted only when exactly one legal move produces
  * the observed piece placement.
  *
- * The tracker deliberately compares only the placement field from the observed
- * FEN. Castling rights, en-passant state and move counters are maintained by
- * Chesslib from the accepted move history, not guessed from a camera image.
+ * Game rights are preserved from the accepted move history. A photo of an
+ * arbitrary mid-game position cannot prove that castling or en-passant rights
+ * still exist, so those rights are disabled conservatively at initialization.
  */
 class ChessMoveTracker {
 
     sealed interface Result {
-        data class Started(val fen: String) : Result
+        data class Started(val fen: String, val historyComplete: Boolean) : Result
         data object NoChange : Result
         data class MoveAccepted(val uci: String, val fen: String, val ply: Int) : Result
         data class Rejected(val reason: String) : Result
@@ -23,9 +23,13 @@ class ChessMoveTracker {
 
     private var board: Board? = null
     private val acceptedMoves = mutableListOf<String>()
+    private var completeHistory = false
 
     val isStarted: Boolean
         @Synchronized get() = board != null
+
+    val historyComplete: Boolean
+        @Synchronized get() = completeHistory
 
     val moveHistory: List<String>
         @Synchronized get() = acceptedMoves.toList()
@@ -36,19 +40,29 @@ class ChessMoveTracker {
     @Synchronized
     fun start(initialFen: String): Result {
         return try {
-            val candidate = Board()
-            candidate.loadFromFen(initialFen.trim())
-            val normalizedFen = candidate.getFen()
-            val placement = placementOf(normalizedFen)
+            val fields = initialFen.trim().split(Regex("\\s+"))
+            val placement = fields.firstOrNull()
                 ?: return Result.Rejected("Başlangıç konumu geçerli bir FEN değil.")
-
-            if (placement.isBlank()) {
-                return Result.Rejected("Başlangıç konumu okunamadı.")
+            if (placementOf(initialFen) == null) {
+                return Result.Rejected("Başlangıç konumu geçerli bir FEN değil.")
             }
 
+            val sideToMove = fields.getOrNull(1)?.takeIf { it == "w" || it == "b" } ?: "w"
+            // A photo proves placement, not move history. Only an untouched
+            // standard start position with White to move has known castling rights.
+            completeHistory = placement == STARTING_PLACEMENT && sideToMove == "w"
+            val safeFen = if (completeHistory) {
+                "$placement w KQkq - 0 1"
+            } else {
+                "$placement $sideToMove - - 0 1"
+            }
+
+            val candidate = Board()
+            candidate.loadFromFen(safeFen)
+            val normalizedFen = candidate.getFen()
             board = candidate
             acceptedMoves.clear()
-            Result.Started(normalizedFen)
+            Result.Started(normalizedFen, completeHistory)
         } catch (error: Exception) {
             Result.Rejected("Başlangıç konumu doğrulanamadı: ${error.message ?: "geçersiz FEN"}")
         }
@@ -78,8 +92,7 @@ class ChessMoveTracker {
             candidate.loadFromFen(current.getFen())
             if (!candidate.doMove(move, true)) continue
 
-            val candidatePlacement = placementOf(candidate.getFen())
-            if (candidatePlacement == observedPlacement) {
+            if (placementOf(candidate.getFen()) == observedPlacement) {
                 matchingMoves += move
             }
         }
@@ -108,6 +121,7 @@ class ChessMoveTracker {
     fun reset() {
         board = null
         acceptedMoves.clear()
+        completeHistory = false
     }
 
     private fun placementOf(fen: String): String? {
@@ -115,5 +129,9 @@ class ChessMoveTracker {
         val ranks = placement.split("/")
         if (ranks.size != 8) return null
         return placement
+    }
+
+    private companion object {
+        const val STARTING_PLACEMENT = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
     }
 }
