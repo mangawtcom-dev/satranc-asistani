@@ -41,3 +41,5 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 
 - [x] 2027-01-01, GitHub Actions #37 — `testDebugUnitTest assembleDebug` başarılı (commit `cc72f9b`).
 - [ ] Fotoğraf çekme, otomatik/manuel köşe seçimi ve perspektif düzeltme gerçek Android telefonda denenmeli.
+
+- [ ] 0.3.4 APK'nın arm64-v8a ve armeabi-v7a cihazlarda kurulması ve açılması.
