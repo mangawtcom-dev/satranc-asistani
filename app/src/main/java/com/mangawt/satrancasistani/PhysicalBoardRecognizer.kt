@@ -16,12 +16,23 @@ data class PhysicalBoardRecognition(
     val classifiedSquareCount: Int,
     val mappingOutOfBoardCount: Int,
     val mappingCollisionCount: Int,
-    val mappingCenterFallbackCount: Int
+    val mappingCenterFallbackCount: Int,
+    val geometrySource: String,
+    val geometryInlierCount: Int
 )
 
 /** On-device physical chessboard detector and piece classifier. */
 class PhysicalBoardRecognizer(context: Context) {
     private val runner = ModelRunner(context.applicationContext)
+
+    fun detectPieces(bitmap: Bitmap): List<BoardMapper.Piece> =
+        runner.detectPiecesPhysical(bitmap)
+
+    fun inferStartingPositionBoard(
+        bitmap: Bitmap,
+        pieces: List<BoardMapper.Piece>
+    ): StartingPositionGridEstimator.Estimate? =
+        StartingPositionGridEstimator.infer(pieces, bitmap.width, bitmap.height)
 
     fun detectCorners(bitmap: Bitmap): List<Point>? {
         return try {
@@ -37,7 +48,10 @@ class PhysicalBoardRecognizer(context: Context) {
         bitmap: Bitmap,
         imageCorners: List<Point>,
         whiteAtBottom: Boolean,
-        sideToMove: String = "w"
+        sideToMove: String = "w",
+        initialDetections: List<BoardMapper.Piece>? = null,
+        geometrySource: String = "corner-model",
+        geometryInlierCount: Int = 0
     ): PhysicalBoardRecognition {
         require(imageCorners.size == 4) { "Dört tahta köşesi gerekli." }
         require(sideToMove == "w" || sideToMove == "b")
@@ -55,7 +69,22 @@ class PhysicalBoardRecognizer(context: Context) {
                 }
             )
             val grid = runner.refineCorners(orderedCorners)
-            val raw = runner.classifyBoardPhysical(workingBitmap, grid)
+            val scaledDetections = initialDetections?.map { piece ->
+                BoardMapper.Piece(
+                    centerX = piece.centerX * scaleX,
+                    centerY = piece.centerY * scaleY,
+                    confidence = piece.confidence,
+                    bbox = doubleArrayOf(
+                        piece.bbox[0] * scaleX, piece.bbox[1] * scaleY,
+                        piece.bbox[2] * scaleX, piece.bbox[3] * scaleY
+                    )
+                )
+            }
+            val raw = runner.classifyBoardPhysical(
+                workingBitmap,
+                grid,
+                initialDetections = scaledDetections
+            )
 
             val labels = if (whiteAtBottom) raw.squareLabels else raw.squareLabels.mapKeys {
                 mirrorSquare(it.key)
@@ -88,7 +117,9 @@ class PhysicalBoardRecognizer(context: Context) {
                 classifiedSquareCount = raw.classifiedSquareCount,
                 mappingOutOfBoardCount = raw.mappingOutOfBoardCount,
                 mappingCollisionCount = raw.mappingCollisionCount,
-                mappingCenterFallbackCount = raw.mappingCenterFallbackCount
+                mappingCenterFallbackCount = raw.mappingCenterFallbackCount,
+                geometrySource = geometrySource,
+                geometryInlierCount = geometryInlierCount
             )
         } finally {
             if (workingBitmap !== bitmap && !workingBitmap.isRecycled) workingBitmap.recycle()

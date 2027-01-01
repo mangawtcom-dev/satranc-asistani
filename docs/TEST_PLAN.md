@@ -97,3 +97,14 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Aynı kareye çakışan tespit sayısı ekranda gösteriliyor.
 - [ ] Kullanıcının aynı fotoğrafında 29 dedektör kutusundan daha fazlası karelere doğru yerleşiyor veya kaybolma nedeni sayımla açıklanıyor.
 - [ ] Yeni kod CI test ve APK derlemesini geçiyor.
+
+## 0.5.0 — Taşlardan tahta çıkarma
+
+- [ ] Başlangıç dizilişi modunda dedektör köşe modelinden önce çalışır.
+- [ ] 22+ taş taban noktası bulunduğunda 4×8 kafes çıkarılır.
+- [ ] RANSAC homografisi tam 8×8 dış köşeleri üretir.
+- [ ] Sınıflandırma ilk taş dedektörü kutularını tekrar kullanır.
+- [ ] Ekran geometri kaynağını "taşlardan çıkarıldı" olarak gösterir.
+- [ ] Yetersiz/karışık tespitlerde köşe modeli yedeğine düşer.
+- [ ] Oyun ortası seçeneğinde parça-temelli başlangıç ızgarası kullanılmaz.
+- [ ] Sentetik ve gerçek telefon fotoğraflarında yön/perspektif doğrulanır.

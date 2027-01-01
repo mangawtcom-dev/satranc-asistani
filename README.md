@@ -56,3 +56,13 @@ Fiziksel tahta algılama ve sınıflandırma kaynak kodu/model varlıkları MIT 
 - Tahta dışında kalan tespitler, aynı kareye çakışan tespitler ve merkez-yedeği ayrı sayılır.
 - Sonuç ekranı bu sayaçları göstererek 29 dedektör kutusundan yalnızca 26'sının yerleşmesi gibi durumların nedenini teşhis eder.
 - Gerçek cihazdaki taş takımı üzerinde doğrulama gereklidir.
+
+
+## 0.5.0 — Taşlardan tahta geometrisi (başlangıç dizilişi)
+
+- Başlangıç dizilişi modu seçildiğinde önce taş dedektörü çalışır.
+- 32 taşın 4 dolu sıra × 8 sütun yerleşiminden, taş taban noktaları kullanılarak 8×8 tahta homografisi çıkarılır.
+- Tam tahta sınırı modeli yalnızca bu parça-temelli ızgara başarısızsa veya oyun ortası modu seçilmişse yedek olur.
+- İlk dedektör kutuları yeniden kullanılacağı için kare sınıflandırmasına geçerken aynı fotoğrafın tamamı ikinci kez gereksiz yere taranmaz.
+- Bu yöntem yalnızca standart başlangıç dizilişi içindir; oyun ortasında taş dizilimi seyrek olduğundan kenar/ızgara kalibrasyonu yedeği korunur.
+- Gerçek cihaz testi ve farklı açı/tahta koşullarında homografi kararlılığı henüz doğrulanmalı.

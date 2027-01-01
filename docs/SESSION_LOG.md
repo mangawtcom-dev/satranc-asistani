@@ -70,3 +70,13 @@
 - Eşleme artık kutunun alt-orta temas noktasını kullanıyor; temas noktası tahta dışında kalırsa kutu merkezi yedek olarak deneniyor.
 - Tahta dışına düşen kutu, aynı kareye çakışan kutu ve merkez-yedeği sayıları artık ayrıca ekranda gösteriliyor.
 - 0.4.2 CI ve aynı fotoğrafla tekrar saha testi bekliyor.
+
+## 2027-01-01 — Oturum 007 / parça-temelli tahta geometrisi 0.5.0
+
+- Kullanıcı başlangıç dizilişinde 29 dedektör kutusundan 26'sının kareye yerleştiğini bildirdi.
+- Ürün yaklaşımı değiştirildi: başlangıç dizilişinde birincil geometri kaynağı artık tahta çerçevesi değil taşların 4 sıra × 8 sütunluk ızgarası.
+- Taş dedektörü köşe/tahta modeli çağrısından önce çalıştırılıyor.
+- Her kutunun alt-orta taban noktası üzerinden PCA eksenleri, 8 dosya kümesi ve [1,5,1] sıra boşluk oranı çıkarılıyor; RANSAC homografisiyle tam 8×8 dış köşeler hesaplanıyor.
+- İlk taş kutuları kare sınıflandırma aşamasına tekrar kullanılıyor.
+- Oyun ortası için parça dizilimi seyrek olduğundan köşe modeli yalnızca yedek olarak korunuyor.
+- Sürüm 0.5.0 / versionCode 12. CI ve saha testi bekliyor.

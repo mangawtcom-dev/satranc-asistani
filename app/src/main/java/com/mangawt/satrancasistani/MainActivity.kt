@@ -111,7 +111,7 @@ private fun ChessAssistantApp() {
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.4.2 • Taş-kare eşleme iyileştirmesi", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.5.0 • Taşlardan tahta geometrisi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -132,6 +132,10 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoCorners by remember { mutableStateOf<List<Point>>(emptyList()) }
+    var detectedPieces by remember { mutableStateOf<List<BoardMapper.Piece>>(emptyList()) }
+    var startingPositionMode by remember { mutableStateOf(true) }
+    var geometrySource by remember { mutableStateOf("corner-model") }
+    var geometryInlierCount by remember { mutableStateOf(0) }
     var manualCornerMode by remember { mutableStateOf(false) }
     var isAnalyzing by remember { mutableStateOf(false) }
     var recognition by remember { mutableStateOf<PhysicalBoardRecognition?>(null) }
@@ -156,6 +160,9 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
         val whiteBottomSnapshot = whiteAtBottom
         val turnSnapshot = sideToMove
+        val seedPieces = detectedPieces
+        val geometrySourceSnapshot = geometrySource
+        val geometryInliersSnapshot = geometryInlierCount
         isAnalyzing = true
         analysisError = ""
         photoMessage = "64 kare taranıyor; taş türleri ve renkleri sınıflandırılıyor…"
@@ -168,7 +175,10 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                     source,
                     corners,
                     whiteAtBottom = whiteBottomSnapshot,
-                    sideToMove = turnSnapshot
+                    sideToMove = turnSnapshot,
+                    initialDetections = if (seedPieces.isEmpty()) null else seedPieces,
+                    geometrySource = geometrySourceSnapshot,
+                    geometryInlierCount = geometryInliersSnapshot
                 )
             } catch (e: Exception) {
                 failure = e.message ?: "Taş tanıma sırasında bilinmeyen bir hata oluştu."
@@ -276,6 +286,18 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
+                        selected = startingPositionMode,
+                        onClick = { startingPositionMode = true },
+                        label = { Text("Başlangıç • 32 taş") }
+                    )
+                    FilterChip(
+                        selected = !startingPositionMode,
+                        onClick = { startingPositionMode = false },
+                        label = { Text("Oyun ortası") }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
                         selected = whiteAtBottom,
                         onClick = { whiteAtBottom = true },
                         label = { Text("Beyaz altta") }
@@ -291,6 +313,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                         val capture = captureUseCase
                         val whiteBottomSnapshot = whiteAtBottom
                         val turnSnapshot = sideToMove
+                        val startingPositionSnapshot = startingPositionMode
                         if (capture != null && !isCapturing) {
                             isCapturing = true
                             capture.takePicture(photoExecutor, object : ImageCapture.OnImageCapturedCallback() {
@@ -298,6 +321,9 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                     var photo: Bitmap? = null
                                     var corners: List<Point>? = null
                                     var result: PhysicalBoardRecognition? = null
+                                    var photoPieces: List<BoardMapper.Piece> = emptyList()
+                                    var detectedGeometrySource = "corner-model"
+                                    var detectedGeometryInliers = 0
                                     var failure = ""
                                     try {
                                         val buffer = image.planes.firstOrNull()?.buffer
@@ -313,19 +339,51 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                                         .also { if (it !== raw) raw.recycle() }
                                                 }
 
-                                                // Use the trained physical-board corner model first;
-                                                // fall back to the OpenCV contour heuristic if needed.
-                                                corners = recognizer.detectCorners(photo!!)
-                                                    ?: BoardCornerDetector.detect(photo!!)
+                                                // Piece-first: detect piece bases before looking for board borders.
+                                                // In a confirmed starting position, the four occupied ranks and
+                                                // eight files define a 4x8 lattice for the full 8x8 board.
+                                                photoPieces = try {
+                                                    recognizer.detectPieces(photo!!)
+                                                } catch (pieceError: Exception) {
+                                                    failure = "Taş dedektörü: " + (pieceError.message ?: "model yüklenemedi")
+                                                    emptyList()
+                                                }
+
+                                                val pieceGrid = if (startingPositionSnapshot && photoPieces.size >= 22) {
+                                                    recognizer.inferStartingPositionBoard(photo!!, photoPieces)
+                                                } else null
+
+                                                if (pieceGrid != null) {
+                                                    corners = pieceGrid.corners.map {
+                                                        Point(it.x.toDouble(), it.y.toDouble())
+                                                    }
+                                                    detectedGeometrySource = "pieces-4x8"
+                                                    detectedGeometryInliers = pieceGrid.inlierCount
+                                                } else {
+                                                    // Mid-game positions are sparse; keep corner detection as a fallback.
+                                                    val modelCorners = recognizer.detectCorners(photo!!)
+                                                    if (modelCorners != null) {
+                                                        corners = modelCorners
+                                                        detectedGeometrySource = "corner-model-fallback"
+                                                    } else {
+                                                        corners = BoardCornerDetector.detect(photo!!)
+                                                        detectedGeometrySource =
+                                                            if (corners != null) "opencv-fallback" else "manual"
+                                                    }
+                                                }
+
                                                 if (corners != null) {
                                                     result = recognizer.recognize(
                                                         photo!!,
                                                         corners!!,
                                                         whiteAtBottom = whiteBottomSnapshot,
-                                                        sideToMove = turnSnapshot
+                                                        sideToMove = turnSnapshot,
+                                                        initialDetections = if (photoPieces.isEmpty()) null else photoPieces,
+                                                        geometrySource = detectedGeometrySource,
+                                                        geometryInlierCount = detectedGeometryInliers
                                                     )
-                                                } else {
-                                                    failure = "Model tahtanın dört köşesini bulamadı."
+                                                } else if (failure.isBlank()) {
+                                                    failure = "Taşlardan 4×8 tahta ızgarası çıkarılamadı. Dört köşeyi elle seç."
                                                 }
                                             }
                                         }
@@ -343,16 +401,23 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                                         } else {
                                             capturedBitmap = photo
                                             photoCorners = corners ?: emptyList()
+                                            detectedPieces = photoPieces
+                                            geometrySource = detectedGeometrySource
+                                            geometryInlierCount = detectedGeometryInliers
                                             manualCornerMode = false
                                             recognition = result
                                             analyzedWhiteAtBottom = whiteBottomSnapshot
                                             analyzedSideToMove = turnSnapshot
                                             analysisError = failure
                                             photoMessage = when {
-                                                result != null -> result.detectedPieceCount.toString() +
-                                                    " taş tanındı. Tahta konumunu ve güven puanlarını kontrol et."
-                                                corners != null -> "Tahta bulundu ancak taş sınıflandırması tamamlanamadı. Yeniden dene veya köşeleri elle düzelt."
-                                                else -> "Otomatik algılama başarısız. Dört köşeyi elle seçerek taş tanımayı başlat."
+                                                result != null && detectedGeometrySource == "pieces-4x8" ->
+                                                    result.detectedPieceCount.toString() + " taş tanındı; tahta 32 taşın 4×8 düzeninden hesaplandı."
+                                                result != null ->
+                                                    result.detectedPieceCount.toString() + " taş tanındı; tahta sınır modeli yedek olarak kullanıldı."
+                                                corners != null ->
+                                                    "Tahta ızgarası bulundu ancak taş sınıflandırması tamamlanamadı. Yeniden analiz et."
+                                                else ->
+                                                    "Taşlardan tahta ızgarası çıkarılamadı. Dört köşeyi elle seçerek devam et."
                                             }
                                         }
                                     }
@@ -541,6 +606,18 @@ private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
             result.detectedPieceCount.toString() + " taş / 64 kare",
             color = Color.White,
             fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            when (result.geometrySource) {
+                "pieces-4x8" -> "Tahta geometrisi: taşlardan çıkarıldı • Uyumlu taş: ${result.geometryInlierCount}"
+                "corner-model-fallback" -> "Tahta geometrisi: köşe modeli (yedek)"
+                "opencv-fallback" -> "Tahta geometrisi: OpenCV (yedek)"
+                "manual" -> "Tahta geometrisi: elle seçildi"
+                else -> "Tahta geometrisi: köşe modeli"
+            },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (result.geometrySource == "pieces-4x8") Color(0xFF8BCF9B) else Color(0xFFB8C8BD),
+            fontSize = 11.sp
         )
         Text(
             "Dedektör: ${result.detectorBoxCount} • Kareye yerleşen: ${result.assignedSquareCount} • Sınıflandırılan: ${result.classifiedSquareCount}",

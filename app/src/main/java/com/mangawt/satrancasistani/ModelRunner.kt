@@ -415,8 +415,22 @@ class ModelRunner(private val context: Context) {
         }
     }
 
+    /** Detects piece boxes before any board-border geometry is known. */
+    fun detectPiecesPhysical(bitmap: Bitmap): List<BoardMapper.Piece> {
+        val mat = bitmapToMat(bitmap)
+        return try {
+            pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60)
+        } finally {
+            mat.release()
+        }
+    }
+
     /** Mirrors classify_physical + classify_from_grid's physical branch. */
-    fun classifyBoardPhysical(bitmap: Bitmap, grid: Array<Array<DoubleArray>>): ClassifyResult {
+    fun classifyBoardPhysical(
+        bitmap: Bitmap,
+        grid: Array<Array<DoubleArray>>,
+        initialDetections: List<BoardMapper.Piece>? = null
+    ): ClassifyResult {
         val mat = bitmapToMat(bitmap)
         try {
             val n = grid.size - 1
@@ -431,7 +445,8 @@ class ModelRunner(private val context: Context) {
             // threshold favors recall; the classifier + low-confidence report
             // below is responsible for exposing uncertain predictions.
             val candidates = mutableListOf<BoardMapper.Piece>()
-            candidates += pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60)
+            candidates += (initialDetections
+                ?: pieceDetector.detectPieces(mat, confThreshold = 0.12, nmsThreshold = 0.60))
 
             // Pass 2: if the board occupies only part of the photo, run the
             // detector again on a padded board ROI. This makes small pieces
