@@ -62,3 +62,11 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Hamle değişimlerinin satranç kurallarıyla doğrulanması.
 - [ ] Stockfish en iyi hamle, varyasyon ve taktik analizi.
 - [ ] Kamera üzerinde yeşil/kırmızı/mavi/mor hamle işaretleri.
+
+## 0.4.0 CI sonucu
+
+- [x] GitHub Actions #44 model dosyalarını sabit upstream SHA'ları ile indirdi ve doğruladı.
+- [x] `testDebugUnitTest assembleDebug` başarılı.
+- [x] APK artifact üretildi ve beş model/etiket asset'i pakete alındı.
+- [ ] Gerçek Android cihazda ilk fotoğraftan taş tanıma ve FEN sonucu test edilmeli.
+- [ ] Kullanıcının fiziksel taş setinde doğruluk ve düşük güvenli kareler ölçülmeli.
