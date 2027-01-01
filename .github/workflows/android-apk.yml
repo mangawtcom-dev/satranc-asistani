@@ -98,7 +98,7 @@ jobs:
 
           export ANDROID_NDK="$ANDROID_HOME/ndk/27.0.12077973"
           export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
-          test -x "$ANDROID_NDK/build/cmake/android.toolchain.cmake"
+          test -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake"
           test -x "$(command -v cmake)"
           test -x "$(command -v ninja)"
 
