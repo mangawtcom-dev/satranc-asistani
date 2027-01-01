@@ -2,6 +2,15 @@
 
 Gerçek fiziksel satranç tahtasını telefon kamerasıyla analiz etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu oynatmak yerine gerçek tahta görüntüsü takip edilir.
 
+## Sürüm 0.6.0 — Yasal hamle takibi temeli
+
+- Chesslib ile yasal hamle üretimi ve konum geçişleri eklendi.
+- Yeni tanınan tahta, önceki kabul edilmiş konumdan tam olarak bir yasal hamleyle elde edilebiliyorsa kabul edilir.
+- Değişmeyen, kurallara uymayan veya birden fazla hamleyle açıklanabilen görüntüler oyun geçmişini değiştirmez.
+- Hamle geçmişi UCI biçiminde saklanır.
+- Fotoğraftan oyun geçmişi bilinmediği için standart başlangıç konumu dışında rok ve geçerken alma hakları başlangıçta güvenli biçimde kapatılır.
+- Bu sürüm hamle doğrulama çekirdeğini ve testlerini ekler; sürekli kamera takibi ve Stockfish analizi henüz uygulama ekranına bağlanmamıştır.
+
 ## Sürüm 0.4.2 — İlk fiziksel taş tanıma prototipi
 
 - CameraX canlı kamera önizlemesi ve deneysel tahta sınırı takibi.
