@@ -161,6 +161,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     var cameraError by remember { mutableStateOf(false) }
     var moveTrackingMessage by remember { mutableStateOf("") }
     var acceptedMoveHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var boardIsSynced by remember { mutableStateOf(false) }
     var isStockfishAnalyzing by remember { mutableStateOf(false) }
     var stockfishAnalysis by remember { mutableStateOf<StockfishAnalysis?>(null) }
     var stockfishError by remember { mutableStateOf("") }
@@ -190,6 +191,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
         stockfishAnalysis = null
         stockfishError = ""
         if (result.lowConfidenceSquares.isNotEmpty()) {
+            boardIsSynced = false
             moveTrackingMessage = "Konum güveni yetersiz. Yanlış hamle kaydetmemek için oyun geçmişi güncellenmedi."
             return
         }
@@ -200,6 +202,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
             moveTracker.start(result.fen)
         }) {
             is ChessMoveTracker.Result.Started -> {
+                boardIsSynced = true
                 moveTrackingMessage = if (trackingResult.historyComplete) {
                     "Oyun takibi başladı. Başlangıç dizilişi doğrulandı."
                 } else {
@@ -207,12 +210,15 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 }
             }
             ChessMoveTracker.Result.NoChange -> {
+                boardIsSynced = true
                 moveTrackingMessage = "Tahtada yeni bir hamle algılanmadı."
             }
             is ChessMoveTracker.Result.MoveAccepted -> {
+                boardIsSynced = true
                 moveTrackingMessage = "Yasal hamle doğrulandı: ${trackingResult.uci}"
             }
             is ChessMoveTracker.Result.Rejected -> {
+                boardIsSynced = false
                 moveTrackingMessage = trackingResult.reason
             }
         }
@@ -222,7 +228,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     fun runStockfishAnalysis() {
         val result = recognition ?: return
         if (isStockfishAnalyzing) return
-        if (result.lowConfidenceSquares.isNotEmpty() || !moveTracker.isStarted) {
+        if (result.lowConfidenceSquares.isNotEmpty() || !moveTracker.isStarted || !boardIsSynced) {
             stockfishError = "Motor analizi için güvenilir bir başlangıç konumu gerekli."
             return
         }
@@ -592,7 +598,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                     ) {
                         Button(
                             onClick = { runStockfishAnalysis() },
-                            enabled = !isStockfishAnalyzing && recognition!!.lowConfidenceSquares.isEmpty() && moveTracker.isStarted,
+                            enabled = !isStockfishAnalyzing && recognition!!.lowConfidenceSquares.isEmpty() && moveTracker.isStarted && boardIsSynced,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (isStockfishAnalyzing) "STOCKFISH ANALİZ EDİYOR…" else "STOCKFISH İLE ANALİZ ET")
@@ -618,6 +624,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                             TextButton(
                                 onClick = {
                                     moveTracker.reset()
+                                    boardIsSynced = false
                                     acceptedMoveHistory = emptyList()
                                     moveTrackingMessage = "Oyun geçmişi sıfırlandı. Sonraki tanınan konum yeni başlangıç olacak."
                                 }
