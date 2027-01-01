@@ -26,6 +26,20 @@ Recognize a physical chess position from arbitrary smartphone viewpoints and kee
 - Dataset page: https://universe.roboflow.com/myworkspace-rudqd/chess-full-g9usp
 - The page identifies it as Public Domain, but describes images captured from a fixed tripod angle and notes occlusion difficulties. Use as supplementary training data, not the sole generalization dataset.
 
+## Additional implementation finding: official ChessReD baseline
+
+The official ChessReD repository was inspected directly:
+https://github.com/tmasouris/end-to-end-chess-recognition
+
+Its released research model is not a YOLO-style piece detector. It uses a ResNeXt-101 backbone and predicts 64 board squares × 13 labels (12 piece/color classes plus empty) from the full image. The repository provides a PyTorch training script and a pretrained checkpoint. Its documented preprocessing uses 1024×1024 images and ImageNet-style normalization.
+
+This is useful as a research baseline and as a source of labeled positions, but it should not be copied into the Android app blindly:
+- The paper's exact-board accuracy is only 15.26% on its reported test benchmark.
+- ResNeXt-101 at 1024×1024 may be too large or slow for many phones.
+- Export compatibility and on-device latency have not yet been tested in this project.
+
+Therefore, the app will not claim reliable recognition until an exported model passes our own held-out tests for different camera angles, lighting, opening/middlegame/endgame positions, and partially hidden pieces. The Android runtime choice will be finalized after testing the actual exported model. Google's current LiteRT documentation provides Android Kotlin inference APIs and CPU/GPU/NPU acceleration options: https://developers.google.com/edge/litert/android
+
 ## Proposed architecture
 
 1. Detect the four semantic board corners (a1, h1, a8, h8) from the camera frame.
