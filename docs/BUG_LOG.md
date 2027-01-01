@@ -7,3 +7,6 @@
 | BUG-002 | Düzeltildi / yeni derleme bekliyor | İlk GitHub Actions çalışması Android SDK kurulumunda durdu | setup-android eylemi yeni runner imajında `tools` paketini bulamadı | Önceden kurulu SDK komut satırı araçları doğrudan PATH'e eklendi | Sonraki Actions çalışması |
 
 | BUG-003 | Düzeltildi / yeni derleme bekliyor | SDK kurulum komutunda `sdkmanager` bulunamadı | Runner adımında ANDROID_HOME değişkeni boştu | SDK yolu `/usr/local/lib/android/sdk` olarak açıkça tanımlandı | Sonraki Actions çalışması |
+
+| BUG-004 | Düzeltildi / CI bekliyor | Siyah taraf altta görüntülendiğinde kare eşlemesi dosya eksenini çevirmiyordu | `whiteAtBottom=false` yalnızca rank yönünü tersine çeviriyordu | Dosya ve rank eksenleri birlikte 180° döndürüldü; JUnit testi eklendi | GitHub Actions birim testleri |
+| BUG-005 | Düzeltildi / CI bekliyor | Perspektif düzeltme sınıfı canlı kamera analizinde kullanılmıyordu | `BoardRectifier` yalnızca bağımsız bir yardımcı sınıftı | Algılanan köşelerden sınırlı hızda 512×512 PNG kare üretimi Analyzer'a bağlandı | GitHub Actions derlemesi ve gerçek cihaz kamerası testi |
