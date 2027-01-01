@@ -420,7 +420,7 @@ class ModelRunner(private val context: Context) {
         // The YOLO model resizes every input to 640x640. Feeding a 12MP
         // bitmap only allocates large temporary Mats without improving detail.
         val workingBitmap = downscaleBitmapIfNeeded(bitmap, maxDim = 1100)
-        try {
+        return try {
             val scaleX = bitmap.width.toDouble() / workingBitmap.width
             val scaleY = bitmap.height.toDouble() / workingBitmap.height
             val mat = bitmapToMat(workingBitmap)
