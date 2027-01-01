@@ -32,3 +32,6 @@
 - GitHub Actions #37 başarılı: `testDebugUnitTest assembleDebug` tamamlandı.
 - Test APK artifact ID: `18408187679`; dosya adı `satranc-asistani-0.3.3-debug-apk.zip`.
 - Üretilen APK sürümü 0.3.3 (versionCode 7). Gerçek cihaz/fotoğraf akışı testi henüz yapılmadı.
+
+- Universal APK'nın x86/x86_64 OpenCV kitaplıkları nedeniyle 148 MB olduğu görüldü; fiziksel Android telefon hedefi için APK arm64-v8a ve armeabi-v7a ile sınırlandırıldı.
+- Bu paketleme iyileştirmesi uygulama sürümünü 0.3.4 / versionCode 8 yaptı; yeni boyutlandırılmış APK için CI doğrulaması bekleniyor.
