@@ -118,7 +118,14 @@ jobs:
           echo "1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2  $STOCKFISH_ASSETS/nn-1a298aa575a0.nnue" | sha256sum --check
 
       - name: Birim testlerini çalıştır ve Debug APK derle
-        run: gradle testDebugUnitTest assembleDebug
+        shell: bash
+        run: |
+          if ! gradle testDebugUnitTest assembleDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            grep -E '^(e: |.* > .* FAILED| *>|Execution failed|Caused by:)' "$RUNNER_TEMP/build.log" | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: APK dosyasını sakla
         uses: actions/upload-artifact@v7
