@@ -59,6 +59,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
+      - name: Birim testlerini çalıştır
+        shell: bash
+        run: |
+          if ! gradle testDebugUnitTest --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            grep -P '^(e: |.* > .* FAILED| *> (?!Task)|Execution failed|Caused by:)' "$RUNNER_TEMP/build.log" | tail -10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+
       - name: Fiziksel satranç modellerini indir ve doğrula
         shell: bash
         run: |
@@ -117,11 +127,11 @@ jobs:
             -o "$STOCKFISH_ASSETS/nn-1a298aa575a0.nnue"
           echo "1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2  $STOCKFISH_ASSETS/nn-1a298aa575a0.nnue" | sha256sum --check
 
-      - name: Birim testlerini çalıştır ve Debug APK derle
+      - name: Debug APK derle
         shell: bash
         run: |
-          if ! gradle testDebugUnitTest assembleDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; then
-            grep -E '^(e: |.* > .* FAILED| *>|Execution failed|Caused by:)' "$RUNNER_TEMP/build.log" | head -30 | while IFS= read -r line; do
+          if ! gradle assembleDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            grep -P '^(e: |.* > .* FAILED| *> (?!Task)|Execution failed|Caused by:)' "$RUNNER_TEMP/build.log" | tail -10 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
