@@ -64,6 +64,15 @@ Therefore, the app will not claim reliable recognition until an exported model p
 
 Train/export a compact detector and board-corner model outside the Android app, then integrate the exported model using an Android-compatible runtime (for example, TensorFlow Lite or ONNX Runtime Mobile after validating operator support and model size). Keep camera inference on-device where feasible. Do not add a cloud inference API key to the APK.
 
+## Implemented camera-processing step (0.3.1)
+
+The Android project now includes `BoardRectifier.kt`. It accepts the four detected image-space corners in TL/TR/BR/BL order and uses OpenCV perspective transformation to produce a square top-down board image (512×512 by default). This is the bridge between camera-space board detection and a future piece recognizer.
+
+Important limitations:
+- The current analyzer still reports only the outer boundary; the rectifier is a reusable processing component and is not yet wired into live inference.
+- The rectified image's top-left corner is not enough to infer which player is White. Orientation must be resolved separately.
+- No trained piece model, model asset, or automatic move recommendation is included in this commit.
+
 ## Current implementation status
 
 The app currently has an internal chess-position data model and a recognizer interface, but no trained piece model is connected yet. This document records the reviewed sources and implementation plan; it does not claim that model training or Android inference is complete.
