@@ -12,8 +12,13 @@ android {
         applicationId = "com.mangawt.satrancasistani"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.3.3"
+        versionCode = 8
+        versionName = "0.3.4"
+
+        // This app targets physical Android phones; omit x86 emulator binaries from the APK.
+        ndk {
+            abiFilters += setOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildFeatures { compose = true }
