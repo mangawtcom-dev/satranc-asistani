@@ -17,3 +17,13 @@
 - FEN öneki, beyaz/siyah yön eşlemesi ve boş kareler için JUnit testleri eklendi.
 - Workflow, pull request üzerinde birim testlerini ve APK derlemesini çalıştıracak şekilde güncellendi.
 - Değişiklikler ayrı `feature/live-board-rectification-0.3.2` dalında tutuluyor; gerçek cihaz testi ve model entegrasyonu hâlâ bekliyor.
+
+## 2027-01-01 — Oturum 003 / fotoğrafla algılama yedeği
+
+- Canlı kare ve fotoğraf için ortak `BoardCornerDetector` eklendi.
+- Fotoğraf çözünürlüğü algılama için en fazla 1280 piksele küçültülerek işleme yükü sınırlandı; bulunan koordinatlar kaynak fotoğrafa geri ölçekleniyor.
+- CameraX ImageCapture ile yüksek kaliteli fotoğraf çekme akışı eklendi.
+- Fotoğraf üzerinden otomatik tahta köşesi bulma eklendi.
+- Otomatik bulma başarısız olursa kullanıcı fotoğraf üzerinde dört köşeyi elle seçebiliyor.
+- Seçilen köşeler `BoardRectifier` ile 512×512 görüntüye dönüştürülüyor.
+- Fotoğraf akışının gerçek cihaz testi ve CI derlemesi bekleniyor; taş tanıma modeli hâlâ bağlı değil.
