@@ -1,31 +1,40 @@
 # Satranç Asistanı
 
-Gerçek fiziksel satranç tahtasını telefon kamerasıyla takip etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu bulunmayacaktır.
+Gerçek fiziksel satranç tahtasını telefon kamerasıyla analiz etmeyi amaçlayan Android uygulaması. Uygulama içinde sanal satranç oyunu oynatmak yerine gerçek tahta görüntüsü takip edilir.
 
-## Sürüm 0.3.4
+## Sürüm 0.4.0 — İlk fiziksel taş tanıma prototipi
 
-- Android kamera önizlemesi ve deneysel canlı tahta sınırı arama.
-- Yüksek kaliteli tek fotoğraf çekip tahta sınırını fotoğraf üzerinden tekrar arama.
-- Otomatik algılama başarısızsa fotoğraf üzerinde dört köşeyi elle seçme.
-- Seçilen köşelerden 512×512 perspektif düzeltilmiş tahta görüntüsü oluşturma.
-- Canlı kamera karelerinden de gelecekteki model için normalize PNG görüntü üretme.
-- Beyaz/Siyah oyuncu bakış yönü için sanal tahta koordinat eşlemesi düzeltmesi.
-- Satranç konumu için JUnit testleri ve PR üzerinde derleme/test kontrolü.
+- CameraX canlı kamera önizlemesi ve deneysel tahta sınırı takibi.
+- Fotoğraf çekildiğinde ONNX fiziksel tahta köşe modeliyle köşe algılama.
+- Otomatik köşe tespiti başarısız olursa OpenCV ve manuel dört köşe seçimi yedeği.
+- Fiziksel taş dedektörü ile fotoğraf içindeki taş kutularını bulma.
+- Fiziksel sınıflandırıcıyla 12 taş türü/renk sınıfını tanıma; boş kareler ayrı kabul edilir.
+- Taşları 64 kareye yerleştirme ve FEN üretme.
+- Düşük güvenli kareleri kullanıcıya bildirme.
+- ONNX modelleri çevrimdışı cihaz içinde çalışır; GitHub Actions modelleri sabitlenmiş upstream revizyonundan indirir ve SHA doğrular.
 
-**Henüz mevcut değil:** Eğitilmiş taş tanıma modeli, otomatik ve güvenilir oyun durumu çıkarımı, fiziksel hamle takibi, Stockfish analizi ve AR hamle önerileri. Tahta sınırı araması deneysel olup farklı gerçek tahtalarda test edilmelidir.
+**Henüz mevcut değil:** Sürekli canlı taş/hamle takibi, Stockfish analizi, taktik değerlendirme ve renkli AR hamle önerileri. Bu sürüm fotoğraf üzerinde ilk taş tanıma prototipidir; farklı fiziksel tahta setlerinde gerçek cihaz testi gerektirir.
 
-## Fotoğrafla deneme
+## Kullanım
 
-Canlı arama tahtayı bulamazsa **FOTOĞRAF ÇEK VE ANALİZ ET** seçeneğini kullan. Otomatik tespit başarısızsa **KÖŞELERİ ELLE SEÇ** düğmesiyle tahtanın dört köşesine sırayla dokun ve **TAHTAYI DÜZELT** seçeneğini kullan. Bu adım yalnızca tahta geometrisini düzeltir; taşları henüz tanımaz.
+1. Kamerayı tahtaya çevir ve fotoğraf çek.
+2. Otomatik tahta ve taş tanıma sonucunu kontrol et.
+3. Otomatik köşe bulma başarısızsa dört köşeyi elle işaretle ve **TAHTAYI VE TAŞLARI TANI** düğmesine bas.
+4. 8×8 tanıma görünümünü, FEN'i ve düşük güvenli kareleri kontrol et.
+
+Yön seçimi (Beyaz altta/Siyah altta) ve hamledeki renk FEN üretimine etki eder.
 
 ## Derleme
 
-GitHub Actions, `main` dalına push, `main` hedefli pull request veya elle başlatma durumunda önce `testDebugUnitTest`, ardından `assembleDebug` çalıştırır. Artifact adı: `satranc-asistani-debug-apk`.
+GitHub Actions, önce fiziksel ONNX modellerini sabitlenmiş GitHub revizyonundan indirip Git blob SHA'larıyla doğrular; sonra `testDebugUnitTest assembleDebug` çalıştırır. Artifact: `satranc-asistani-debug-apk`.
+
+## Üçüncü taraf bileşen
+
+Fiziksel tahta algılama ve sınıflandırma kaynak kodu/model varlıkları MIT lisanslı Let It Chessify Android projesinden uyarlanmıştır. Atıf ve lisans metni `THIRD_PARTY_LICENSES/` ve `THIRD_PARTY_NOTICES.md` içindedir.
 
 ## Geliştirme ilkeleri
 
-- Her aşama test edilmeden sonraki aşamaya geçilmez.
-- Çalışan özellikler onaysız değiştirilmez.
-- Hatalar `docs/BUG_LOG.md` dosyasında numaralandırılır.
-- İlerleme `docs/SESSION_LOG.md` dosyasına kaydedilir.
-- Model güveni yetersizse uygulama tahmin yürütmek yerine belirsizlik göstermelidir.
+- Bir aşama CI'dan geçmeden tamamlandı sayılmaz.
+- Gerçek cihaz testi yapılmadan kamera/model doğruluğu onaylanmaz.
+- Model güveni yetersizse uygulama tahmin yürütmek yerine belirsiz kareleri işaretlemelidir.
+- Hatalar `docs/BUG_LOG.md`, ilerleme `docs/SESSION_LOG.md` dosyasında tutulur.

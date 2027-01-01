@@ -43,3 +43,22 @@ Gerçek Android cihaz üzerinde yapılmalı. Emülatör kamera testi fiziksel ta
 - [ ] Fotoğraf çekme, otomatik/manuel köşe seçimi ve perspektif düzeltme gerçek Android telefonda denenmeli.
 
 - [ ] 0.3.4 APK'nın arm64-v8a ve armeabi-v7a cihazlarda kurulması ve açılması.
+
+## 0.4.0 — Fotoğraftan fiziksel taş tanıma
+
+- [ ] CI'nın tüm 5 ONNX model/etiket dosyasını doğru SHA ile indirmesi.
+- [ ] ONNX Runtime modelleri Android cihazda yükleyebiliyor.
+- [ ] Fotoğraf köşe modeli doğru dört köşeyi döndürüyor.
+- [ ] Fiziksel taş dedektörü taş kutularını buluyor.
+- [ ] Sınıflandırıcı 12 taş sınıfını ve boş kareleri üretiyor.
+- [ ] 64 karelik konum ve FEN ekranda gösteriliyor.
+- [ ] Düşük güvenli kareler ayrıca işaretleniyor.
+- [ ] Beyaz altta / Siyah altta yön dönüşümü doğru.
+- [ ] En az üç farklı fiziksel tahta/ışık koşulunda tam konum değerlendirmesi yapılması.
+
+## Bilinçli olarak sonraya bırakılanlar
+
+- [ ] Kamera açıkken sürekli taş konumu ve hamle takibi.
+- [ ] Hamle değişimlerinin satranç kurallarıyla doğrulanması.
+- [ ] Stockfish en iyi hamle, varyasyon ve taktik analizi.
+- [ ] Kamera üzerinde yeşil/kırmızı/mavi/mor hamle işaretleri.

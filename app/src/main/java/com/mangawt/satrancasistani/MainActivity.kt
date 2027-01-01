@@ -23,7 +23,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +77,7 @@ private fun ChessAssistantApp() {
         ) {
             Text("SATRANÇ ASİSTANI", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
-            Text("Gerçek tahta için kamera ve konum analizi", color = Color(0xFFB8C8BD), fontSize = 13.sp)
+            Text("Gerçek tahta • yapay zekâ ile taş tanıma", color = Color(0xFFB8C8BD), fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
 
             Box(
@@ -97,19 +99,19 @@ private fun ChessAssistantApp() {
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Tahtayı kameraya göster veya fotoğraf çekerek daha dikkatli analiz et.",
+                "Fotoğraf çekildiğinde tahta ve taşlar cihaz içinde analiz edilir.",
                 color = Color.White,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(5.dp))
             Text(
-                "Fotoğraf analizi de taşları henüz tanımaz; yalnızca tahta sınırını ve perspektifini bulmaya yardımcı olur.",
+                "Düşük güvenli kareler ayrıca işaretlenir. Stockfish hamle ve taktik analizi bir sonraki entegrasyon aşamasıdır.",
                 color = Color(0xFFB8C8BD), fontSize = 12.sp, lineHeight = 17.sp
             )
             Spacer(Modifier.height(8.dp))
-            Text("Sürüm 0.3.4 • Fotoğrafla tahta bulma altyapısı", color = Color(0xFF82968A), fontSize = 11.sp)
+            Text("Sürüm 0.4.0 • İlk fiziksel taş tanıma prototipi", color = Color(0xFF82968A), fontSize = 11.sp)
         }
     }
 }
@@ -120,6 +122,7 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     val photoExecutor = remember { Executors.newSingleThreadExecutor() }
+    val recognizer = remember(context) { PhysicalBoardRecognizer(context) }
 
     var detectedCorners by remember { mutableStateOf<List<Float>?>(null) }
     var rectifiedFrameReady by remember { mutableStateOf(false) }
@@ -130,12 +133,63 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoCorners by remember { mutableStateOf<List<Point>>(emptyList()) }
     var manualCornerMode by remember { mutableStateOf(false) }
-    var rectifiedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isRectifying by remember { mutableStateOf(false) }
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var recognition by remember { mutableStateOf<PhysicalBoardRecognition?>(null) }
     var photoMessage by remember { mutableStateOf("") }
+    var analysisError by remember { mutableStateOf("") }
+    var whiteAtBottom by remember { mutableStateOf(true) }
+    var sideToMove by remember { mutableStateOf("w") }
+    var analyzedWhiteAtBottom by remember { mutableStateOf(true) }
+    var analyzedSideToMove by remember { mutableStateOf("w") }
+
+    val orientationChanged = recognition != null &&
+        (whiteAtBottom != analyzedWhiteAtBottom || sideToMove != analyzedSideToMove)
 
     DisposableEffect(photoExecutor) {
         onDispose { photoExecutor.shutdown() }
+    }
+
+    fun runPieceRecognition() {
+        val source = capturedBitmap ?: return
+        val corners = photoCorners.toList()
+        if (corners.size != 4 || isAnalyzing) return
+
+        val whiteBottomSnapshot = whiteAtBottom
+        val turnSnapshot = sideToMove
+        isAnalyzing = true
+        analysisError = ""
+        photoMessage = "64 kare taranıyor; taş türleri ve renkleri sınıflandırılıyor…"
+
+        photoExecutor.execute {
+            var result: PhysicalBoardRecognition? = null
+            var failure = ""
+            try {
+                result = recognizer.recognize(
+                    source,
+                    corners,
+                    whiteAtBottom = whiteBottomSnapshot,
+                    sideToMove = turnSnapshot
+                )
+            } catch (e: Exception) {
+                failure = e.message ?: "Taş tanıma sırasında bilinmeyen bir hata oluştu."
+            }
+
+            mainExecutor.execute {
+                isAnalyzing = false
+                if (result != null) {
+                    recognition = result
+                    analyzedWhiteAtBottom = whiteBottomSnapshot
+                    analyzedSideToMove = turnSnapshot
+                    photoMessage = result.detectedPieceCount.toString() +
+                        " taş bulundu. Düşük güvenli kareleri kontrol et."
+                    analysisError = ""
+                } else {
+                    recognition = null
+                    analysisError = failure
+                    photoMessage = "Taş tanıma tamamlanamadı. Köşeleri kontrol edip yeniden dene."
+                }
+            }
+        }
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -204,8 +258,8 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
 
             Text(
                 when {
-                    detectedCorners == null -> "CANLI ARAMA • TAHTA BEKLENİYOR"
-                    rectifiedFrameReady -> "CANLI ARAMA • PERSPEKTİF DÜZELTİLDİ"
+                    detectedCorners == null -> "CANLI ARAMA • FOTOĞRAF İLE ANALİZ ET"
+                    rectifiedFrameReady -> "CANLI ARAMA • TAHTA ADAYI BULUNDU"
                     else -> "CANLI ARAMA • SINIR ADAYI"
                 },
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
@@ -216,68 +270,108 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Bold
             )
 
-            Button(
-                onClick = {
-                    val capture = captureUseCase
-                    if (capture != null && !isCapturing) {
-                        isCapturing = true
-                        capture.takePicture(photoExecutor, object : ImageCapture.OnImageCapturedCallback() {
-                            override fun onCaptureSuccess(image: ImageProxy) {
-                                var photo: Bitmap? = null
-                                var corners: List<Point>? = null
-                                try {
-                                    val buffer = image.planes.firstOrNull()?.buffer
-                                    if (buffer != null) {
-                                        val bytes = ByteArray(buffer.remaining())
-                                        buffer.get(bytes)
-                                        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                        if (raw != null) {
-                                            val rotation = image.imageInfo.rotationDegrees
-                                            photo = if (rotation == 0) raw else {
-                                                val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-                                                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-                                                    .also { if (it !== raw) raw.recycle() }
-                                            }
-                                            corners = BoardCornerDetector.detect(photo!!)
-                                        }
-                                    }
-                                } catch (_: Exception) {
-                                    photo = null
-                                } finally {
-                                    image.close()
-                                }
-
-                                mainExecutor.execute {
-                                    isCapturing = false
-                                    if (photo == null) {
-                                        photoMessage = "Fotoğraf okunamadı. Tekrar çekmeyi dene."
-                                    } else {
-                                        capturedBitmap = photo
-                                        photoCorners = corners ?: emptyList()
-                                        manualCornerMode = false
-                                        rectifiedBitmap = null
-                                        photoMessage = if (corners != null) {
-                                            "Fotoğrafta tahta sınırı bulundu. Köşeleri kontrol edip tahtayı düzelt."
-                                        } else {
-                                            "Otomatik bulamadım. Köşeleri elle seçebilir veya farklı bir fotoğraf çekebilirsin."
-                                        }
-                                    }
-                                }
-                            }
-
-                            override fun onError(exception: ImageCaptureException) {
-                                mainExecutor.execute {
-                                    isCapturing = false
-                                    photoMessage = "Fotoğraf çekilemedi. Kamerayı yeniden dene."
-                                }
-                            }
-                        })
-                    }
-                },
-                enabled = captureUseCase != null && !isCapturing,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(if (isCapturing) "FOTOĞRAF İŞLENİYOR…" else "FOTOĞRAF ÇEK VE ANALİZ ET")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = whiteAtBottom,
+                        onClick = { whiteAtBottom = true },
+                        label = { Text("Beyaz altta") }
+                    )
+                    FilterChip(
+                        selected = !whiteAtBottom,
+                        onClick = { whiteAtBottom = false },
+                        label = { Text("Siyah altta") }
+                    )
+                }
+                Button(
+                    onClick = {
+                        val capture = captureUseCase
+                        val whiteBottomSnapshot = whiteAtBottom
+                        val turnSnapshot = sideToMove
+                        if (capture != null && !isCapturing) {
+                            isCapturing = true
+                            capture.takePicture(photoExecutor, object : ImageCapture.OnImageCapturedCallback() {
+                                override fun onCaptureSuccess(image: ImageProxy) {
+                                    var photo: Bitmap? = null
+                                    var corners: List<Point>? = null
+                                    var result: PhysicalBoardRecognition? = null
+                                    var failure = ""
+                                    try {
+                                        val buffer = image.planes.firstOrNull()?.buffer
+                                        if (buffer != null) {
+                                            val bytes = ByteArray(buffer.remaining())
+                                            buffer.get(bytes)
+                                            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                            if (raw != null) {
+                                                val rotation = image.imageInfo.rotationDegrees
+                                                photo = if (rotation == 0) raw else {
+                                                    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                                                    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                                                        .also { if (it !== raw) raw.recycle() }
+                                                }
+
+                                                // Use the trained physical-board corner model first;
+                                                // fall back to the OpenCV contour heuristic if needed.
+                                                corners = recognizer.detectCorners(photo!!)
+                                                    ?: BoardCornerDetector.detect(photo!!)
+                                                if (corners != null) {
+                                                    result = recognizer.recognize(
+                                                        photo!!,
+                                                        corners!!,
+                                                        whiteAtBottom = whiteBottomSnapshot,
+                                                        sideToMove = turnSnapshot
+                                                    )
+                                                } else {
+                                                    failure = "Model tahtanın dört köşesini bulamadı."
+                                                }
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        failure = e.message ?: "Fotoğraf analizi başarısız oldu."
+                                    } finally {
+                                        image.close()
+                                    }
+
+                                    mainExecutor.execute {
+                                        isCapturing = false
+                                        if (photo == null) {
+                                            photoMessage = "Fotoğraf okunamadı. Tekrar çekmeyi dene."
+                                            analysisError = failure
+                                        } else {
+                                            capturedBitmap = photo
+                                            photoCorners = corners ?: emptyList()
+                                            manualCornerMode = false
+                                            recognition = result
+                                            analyzedWhiteAtBottom = whiteBottomSnapshot
+                                            analyzedSideToMove = turnSnapshot
+                                            analysisError = failure
+                                            photoMessage = when {
+                                                result != null -> result.detectedPieceCount.toString() +
+                                                    " taş tanındı. Tahta konumunu ve güven puanlarını kontrol et."
+                                                corners != null -> "Tahta bulundu ancak taş sınıflandırması tamamlanamadı. Yeniden dene veya köşeleri elle düzelt."
+                                                else -> "Otomatik algılama başarısız. Dört köşeyi elle seçerek taş tanımayı başlat."
+                                            }
+                                        }
+                                    }
+                                }
+
+                                override fun onError(exception: ImageCaptureException) {
+                                    mainExecutor.execute {
+                                        isCapturing = false
+                                        photoMessage = "Fotoğraf çekilemedi. Kamerayı yeniden dene."
+                                    }
+                                }
+                            })
+                        }
+                    },
+                    enabled = captureUseCase != null && !isCapturing,
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Text(if (isCapturing) "TAHTA VE TAŞLAR ANALİZ EDİLİYOR…" else "FOTOĞRAF ÇEK VE TAŞLARI TANI")
+                }
             }
 
             if (cameraError) {
@@ -288,7 +382,10 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                 )
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     photoMessage,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -296,95 +393,197 @@ private fun CameraBoardPreview(modifier: Modifier = Modifier) {
                     fontSize = 13.sp
                 )
 
-                val visibleBitmap = rectifiedBitmap ?: capturedBitmap!!
                 BoardPhotoCanvas(
-                    bitmap = visibleBitmap,
-                    corners = if (rectifiedBitmap == null) photoCorners else emptyList(),
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    bitmap = capturedBitmap!!,
+                    corners = photoCorners,
+                    modifier = Modifier.fillMaxWidth().height(250.dp),
                     onTap = { point ->
-                        if (manualCornerMode && rectifiedBitmap == null && photoCorners.size < 4) {
+                        if (manualCornerMode && photoCorners.size < 4) {
                             val next = photoCorners + point
                             photoCorners = if (next.size == 4) {
                                 BoardCornerDetector.orderCorners(next) ?: next
                             } else next
                             photoMessage = if (photoCorners.size < 4) {
-                                "Köşe " + photoCorners.size + "/4 seçildi. Tahtanın çevresinde sırayla devam et."
+                                "Köşe " + photoCorners.size + "/4 seçildi. Üst-sol, üst-sağ, alt-sağ, alt-sol."
                             } else {
-                                "Dört köşe seçildi. Tahtayı düzeltmeye hazırsın."
+                                "Dört köşe seçildi. Şimdi taşları tanı."
                             }
                         }
                     }
                 )
 
-                Spacer(Modifier.height(8.dp))
-                if (rectifiedBitmap != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = whiteAtBottom,
+                        onClick = { whiteAtBottom = true },
+                        label = { Text("Beyaz altta") }
+                    )
+                    FilterChip(
+                        selected = !whiteAtBottom,
+                        onClick = { whiteAtBottom = false },
+                        label = { Text("Siyah altta") }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = sideToMove == "w",
+                        onClick = { sideToMove = "w" },
+                        label = { Text("Beyaz hamlede") }
+                    )
+                    FilterChip(
+                        selected = sideToMove == "b",
+                        onClick = { sideToMove = "b" },
+                        label = { Text("Siyah hamlede") }
+                    )
+                }
+
+                if (recognition != null && !orientationChanged) {
+                    BoardRecognitionPanel(recognition!!)
+                    if (recognition!!.lowConfidenceSquares.isNotEmpty()) {
+                        Text(
+                            "Düşük güvenli kareler: " + recognition!!.lowConfidenceSquares.joinToString {
+                                it["square"].toString() + " (" + it["label"].toString() + ")"
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            color = Color(0xFFFFD38A),
+                            fontSize = 12.sp
+                        )
+                    }
+                } else if (recognition != null && orientationChanged) {
                     Text(
-                        "Perspektif düzeltildi. Bu görüntü sonraki taş tanıma aşamasına hazır; taşlar henüz sınıflandırılmıyor.",
-                        color = Color(0xFFB8C8BD),
+                        "Tahta yönü veya hamledeki renk değişti. Sonucu güncellemek için yeniden analiz et.",
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        color = Color(0xFFFFD38A),
                         fontSize = 12.sp
                     )
-                    Button(onClick = {
-                        capturedBitmap = null
-                        photoCorners = emptyList()
-                        rectifiedBitmap = null
-                        manualCornerMode = false
-                        photoMessage = ""
-                    }) {
-                        Text("YENİDEN FOTOĞRAF ÇEK")
-                    }
-                } else {
+                }
+
+                if (analysisError.isNotBlank()) {
+                    Text(
+                        "Analiz notu: " + analysisError,
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        color = Color(0xFFFFD38A),
+                        fontSize = 12.sp
+                    )
+                }
+
+                if (recognition == null || orientationChanged || manualCornerMode) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
                             onClick = {
+                                recognition = null
                                 photoCorners = emptyList()
                                 manualCornerMode = true
-                                photoMessage = "Fotoğraftaki tahta köşelerine sırayla dokun: üst-sol, üst-sağ, alt-sağ, alt-sol."
+                                analysisError = ""
+                                photoMessage = "Tahtanın dört köşesine sırayla dokun: üst-sol, üst-sağ, alt-sağ, alt-sol."
                             },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("KÖŞELERİ ELLE SEÇ", fontSize = 11.sp)
                         }
                         Button(
-                            onClick = {
-                                val source = capturedBitmap
-                                if (source != null && photoCorners.size == 4 && !isRectifying) {
-                                    isRectifying = true
-                                    photoExecutor.execute {
-                                        val corrected = BoardCornerDetector.rectify(source, photoCorners)
-                                        mainExecutor.execute {
-                                            isRectifying = false
-                                            if (corrected != null) {
-                                                rectifiedBitmap = corrected
-                                                manualCornerMode = false
-                                                photoMessage = "Tahta görüntüsü başarıyla düzeltildi."
-                                            } else {
-                                                photoMessage = "Düzeltme yapılamadı. Köşeleri yeniden seç veya fotoğrafı tekrar çek."
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            enabled = photoCorners.size == 4 && !isRectifying,
+                            onClick = { runPieceRecognition() },
+                            enabled = photoCorners.size == 4 && !isAnalyzing,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(if (isRectifying) "DÜZELTİLİYOR…" else "TAHTAYI DÜZELT", fontSize = 11.sp)
+                            Text(if (isAnalyzing) "TANINIYOR…" else "TAHTAYI VE TAŞLARI TANI", fontSize = 11.sp)
                         }
                     }
-                    TextButton(onClick = {
-                        capturedBitmap = null
+                } else {
+                    OutlinedButton(onClick = {
+                        recognition = null
                         photoCorners = emptyList()
-                        rectifiedBitmap = null
-                        manualCornerMode = false
-                        photoMessage = ""
+                        manualCornerMode = true
+                        photoMessage = "Köşeleri yeniden seçip tekrar tanımla."
                     }) {
-                        Text("YENİDEN FOTOĞRAF ÇEK")
+                        Text("KÖŞELERİ DÜZELT VE TEKRAR TANI")
+                    }
+                }
+
+                TextButton(onClick = {
+                    capturedBitmap = null
+                    photoCorners = emptyList()
+                    recognition = null
+                    manualCornerMode = false
+                    photoMessage = ""
+                    analysisError = ""
+                    isAnalyzing = false
+                }) {
+                    Text("YENİDEN FOTOĞRAF ÇEK")
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardRecognitionPanel(result: PhysicalBoardRecognition) {
+    val pieceSymbols = mapOf(
+        "wK" to "♔", "wQ" to "♕", "wR" to "♖", "wB" to "♗", "wN" to "♘", "wP" to "♙",
+        "bK" to "♚", "bQ" to "♛", "bR" to "♜", "bB" to "♝", "bN" to "♞", "bP" to "♟"
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "TANINAN SATRANÇ KONUMU",
+            color = Color(0xFF8BCF9B),
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp
+        )
+        Text(
+            result.detectedPieceCount.toString() + " taş / 64 kare",
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Column {
+            for (rank in 8 downTo 1) {
+                Row {
+                    for (file in 0..7) {
+                        val square = ('a'.code + file).toChar().toString() + rank.toString()
+                        val label = result.squareLabels[square] ?: "Empty"
+                        val symbol = pieceSymbols[label] ?: ""
+                        val light = (file + rank) % 2 == 0
+                        Box(
+                            modifier = Modifier.size(38.dp)
+                                .background(if (light) Color(0xFFE4E0D2) else Color(0xFF647568)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                symbol,
+                                color = if (label.startsWith("w")) Color(0xFFFAFAFA) else Color(0xFF121512),
+                                fontSize = 24.sp
+                            )
+                        }
                     }
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text("FEN", color = Color(0xFF8BCF9B), fontWeight = FontWeight.Bold)
+        Text(
+            result.fen,
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            fontSize = 11.sp
+        )
+        if (result.warnings.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text("Konum uyarıları: " + result.warnings.joinToString(" • "), color = Color(0xFFFFD38A), fontSize = 11.sp)
+        }
+        Text(
+            "Taş tanıma çalıştı. Henüz Stockfish hamle/taktik değerlendirmesi bağlanmadı.",
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            color = Color(0xFFB8C8BD),
+            fontSize = 11.sp
+        )
     }
 }
 
@@ -423,6 +622,16 @@ private fun BoardPhotoCanvas(
                 dstOffset = IntOffset(offsetX.roundToInt(), offsetY.roundToInt()),
                 dstSize = IntSize(imageWidth.roundToInt(), imageHeight.roundToInt())
             )
+            if (corners.size == 4) {
+                val outline = Path().apply {
+                    moveTo(offsetX + corners[0].x.toFloat() * imageScale, offsetY + corners[0].y.toFloat() * imageScale)
+                    for (i in 1 until 4) {
+                        lineTo(offsetX + corners[i].x.toFloat() * imageScale, offsetY + corners[i].y.toFloat() * imageScale)
+                    }
+                    close()
+                }
+                drawPath(outline, Color(0xFF8BCF9B), style = Stroke(width = 3.dp.toPx()))
+            }
             corners.forEach { point ->
                 val center = Offset(offsetX + point.x.toFloat() * imageScale, offsetY + point.y.toFloat() * imageScale)
                 drawCircle(Color(0xFF8BCF9B), radius = 10.dp.toPx(), center = center)

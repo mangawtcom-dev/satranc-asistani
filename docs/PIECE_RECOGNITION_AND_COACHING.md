@@ -92,6 +92,17 @@ Sadece sentetik veri veya tek bir tahta setiyle eğitilen model üretime hazır 
 - [ ] Türkçe açıklama ve görsel ok/renk katmanı çalıştı.
 - [ ] Yanlış algılanan pozisyonlar motor analizi olarak sunulmadı.
 
+## 0.4.0 uygulanan prototip
+
+Fotoğraf tabanlı ilk fiziksel tanıma akışı projeye uyarlanmıştır:
+- YOLO pose köşe modeli, 12 sınıflı physical piece detector ve physical classifier.
+- OpenCV grid oluşturma, homografiyle kutu merkezlerini karelere atama, taş kırpımı/ön işleme ve FEN üretimi.
+- Fotoğraf çekiminden sonra otomatik tanıma; köşe modeli başarısızsa OpenCV ve elle dört köşe yedeği.
+- 8×8 tanınan konum, FEN, eksik şah uyarıları ve düşük güvenli kareler ekranda gösterilir.
+- Model dosyaları CI sırasında sabitlenmiş MIT lisanslı upstream commit'inden indirilir ve Git blob SHA ile doğrulanır.
+
+Bu entegrasyon henüz bizim hedef telefonumuzda/tahtamızda test edilmedi. Upstream modelin rapor ettiği metrikler bu uygulamanın doğruluğu olarak kabul edilmez.
+
 ## Şu anki gerçek durum
 
-0.3.4 yalnızca fotoğrafla tahta sınırı arama, manuel köşe seçimi ve perspektif düzeltme sağlar. Henüz model dosyası, taş sınıflandırma, hamle takibi veya Stockfish entegrasyonu yoktur. Bu doküman tamamlanmış özellikleri değil, gerçek hedefe giden teknik uygulama planını tanımlar.
+0.4.0 fotoğraf üzerinden taşları tanımayı ve FEN üretmeyi hedefleyen prototiptir. Sürekli canlı hamle takibi, Stockfish motoru, Türkçe taktik/strateji koçluğu ve kamera üstü renkli AR hamleleri henüz yoktur. Fotoğraftan çıkan konum kullanıcı tahtasında doğrulanana kadar deneysel kabul edilmelidir.

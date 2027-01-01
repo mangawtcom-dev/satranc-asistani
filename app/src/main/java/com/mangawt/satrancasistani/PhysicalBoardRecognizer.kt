@@ -1,0 +1,101 @@
+package com.mangawt.satrancasistani
+
+import android.content.Context
+import android.graphics.Bitmap
+import org.opencv.core.Point
+
+data class PhysicalBoardRecognition(
+    val fen: String,
+    val squareLabels: Map<String, String>,
+    val confidences: Map<String, Double>,
+    val warnings: List<String>,
+    val lowConfidenceSquares: List<Map<String, Any>>,
+    val detectedPieceCount: Int
+)
+
+/** On-device physical chessboard detector and piece classifier. */
+class PhysicalBoardRecognizer(context: Context) {
+    private val runner = ModelRunner(context.applicationContext)
+
+    fun detectCorners(bitmap: Bitmap): List<Point>? {
+        return try {
+            runner.detectCornersPhysical(bitmap).corners?.map {
+                Point(it.x.toDouble(), it.y.toDouble())
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun recognize(
+        bitmap: Bitmap,
+        imageCorners: List<Point>,
+        whiteAtBottom: Boolean,
+        sideToMove: String = "w"
+    ): PhysicalBoardRecognition {
+        require(imageCorners.size == 4) { "Dört tahta köşesi gerekli." }
+        require(sideToMove == "w" || sideToMove == "b")
+
+        val workingBitmap = runner.downscaleBitmapIfNeeded(bitmap, maxDim = 1100)
+        try {
+            val scaleX = workingBitmap.width.toDouble() / bitmap.width
+            val scaleY = workingBitmap.height.toDouble() / bitmap.height
+            val orderedCorners = CornerOrdering.orderCorners(
+                imageCorners.map { point ->
+                    CornerOrdering.Point(
+                        (point.x * scaleX).toFloat(),
+                        (point.y * scaleY).toFloat()
+                    )
+                }
+            )
+            val grid = runner.refineCorners(orderedCorners)
+            val raw = runner.classifyBoardPhysical(workingBitmap, grid)
+
+            val labels = if (whiteAtBottom) raw.squareLabels else raw.squareLabels.mapKeys {
+                mirrorSquare(it.key)
+            }
+            val confidences = if (whiteAtBottom) raw.confidences else raw.confidences.mapKeys {
+                mirrorSquare(it.key)
+            }
+            val lowConfidence = if (whiteAtBottom) raw.lowConfidenceSquares else {
+                raw.lowConfidenceSquares.map { item ->
+                    val square = item["square"]?.toString()
+                    if (square == null) item else item + ("square" to mirrorSquare(square))
+                }
+            }
+
+            val indexedLabels = labels.mapNotNull { (square, label) ->
+                val index = squareToIndex(square) ?: return@mapNotNull null
+                index to label
+            }.toMap()
+            val (fen, warnings) = ChessFen.labelsToFen(indexedLabels, sideToMove)
+
+            return PhysicalBoardRecognition(
+                fen = fen,
+                squareLabels = labels,
+                confidences = confidences,
+                warnings = warnings,
+                lowConfidenceSquares = lowConfidence,
+                detectedPieceCount = labels.values.count { it != "Empty" }
+            )
+        } finally {
+            if (workingBitmap !== bitmap && !workingBitmap.isRecycled) workingBitmap.recycle()
+        }
+    }
+
+    private fun squareToIndex(square: String): Int? {
+        if (square.length != 2) return null
+        val file = square[0] - 'a'
+        val rank = square[1].digitToIntOrNull()?.minus(1) ?: return null
+        if (file !in 0..7 || rank !in 0..7) return null
+        return rank * 8 + file
+    }
+
+    private fun mirrorSquare(square: String): String {
+        if (square.length != 2) return square
+        val file = square[0] - 'a'
+        val rank = square[1].digitToIntOrNull() ?: return square
+        if (file !in 0..7 || rank !in 1..8) return square
+        return String(charArrayOf(('a'.code + (7 - file)).toChar(), ('0'.code + (9 - rank)).toChar()))
+    }
+}

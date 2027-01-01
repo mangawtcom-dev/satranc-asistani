@@ -35,3 +35,14 @@
 
 - Universal APK'nın x86/x86_64 OpenCV kitaplıkları nedeniyle 148 MB olduğu görüldü; fiziksel Android telefon hedefi için APK arm64-v8a ve armeabi-v7a ile sınırlandırıldı.
 - Bu paketleme iyileştirmesi uygulama sürümünü 0.3.4 / versionCode 8 yaptı; yeni boyutlandırılmış APK için CI doğrulaması bekleniyor.
+
+## 2027-01-01 — Oturum 004 / fiziksel taş tanıma prototipi 0.4.0
+
+- Önceki 0.3.x sürümlerinin yalnızca fotoğraf geometrisini düzelttiği, taş sınıflandırmadığı teyit edildi.
+- MIT lisanslı Let-It-Chessify Android projesindeki fiziksel tahta ONNX pipeline'ı incelendi ve atıf/lisans kaydı eklendi.
+- Köşe YOLO modeli, fiziksel taş dedektörü, 12 sınıflı fiziksel classifier, OpenCV grid/ön işleme/FEN Kotlin kodu ayrı package altında projeye uyarlanmak üzere eklendi.
+- Fotoğraf çekiminden sonra model köşeleri buluyor; ardından taş kutularını 64 kareye eşleyip FEN ve güven bilgisi üretiyor.
+- Model köşesi başarısızsa OpenCV dış sınır bulucu ve manuel köşe seçimi yedeği korunuyor.
+- Modeller CI'da sabit upstream commit'inden indirilip Git blob SHA'larıyla doğrulanıyor; binary ağırlıklar repo history'sine eklenmiyor.
+- Bu aşama fotoğraf tabanlı tanıma prototipidir. Sürekli canlı hamle takibi ve Stockfish analizi henüz eklenmedi.
+- CI derlemesi ve gerçek telefon testi bekleniyor.
